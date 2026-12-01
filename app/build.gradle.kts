@@ -1,6 +1,10 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -19,6 +23,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("mock") {
+            dimension = "environment"
+            applicationIdSuffix = ".mock"
+
+            buildConfigField("String", "BASE_URL", "\"https://mock.example.invalid/\"")
+            buildConfigField("boolean", "USE_MOCK_API", "true")
+        }
+        create("staging") {
+            dimension = "environment"
+            applicationIdSuffix = ".staging"
+
+            buildConfigField("String", "BASE_URL", "\"https://staging.example.com/\"")
+            buildConfigField("boolean", "USE_MOCK_API", "false")
+        }
+    }
+
+    sourceSets.getByName("test").resources.directories.add("src/mock/assets")
+
     buildTypes {
         release {
             optimization {
@@ -32,11 +56,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
 
 dependencies {
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.gson)
+    implementation(libs.okhttp)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

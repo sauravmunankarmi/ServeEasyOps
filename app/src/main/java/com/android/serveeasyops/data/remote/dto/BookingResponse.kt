@@ -1,0 +1,46 @@
+package com.android.serveeasyops.data.remote.dto
+
+import com.android.serveeasyops.domain.model.Booking
+import com.android.serveeasyops.domain.model.BookingHistoryEntry
+import com.android.serveeasyops.domain.model.BookingStatus
+import com.google.gson.annotations.SerializedName
+import java.time.Instant
+
+data class BookingResponse(
+    @SerializedName("id") val id: String?,
+    @SerializedName("customer") val customer: String?,
+    @SerializedName("service") val service: String?,
+    @SerializedName("slot") val slot: String?,
+    @SerializedName("address") val address: String?,
+    @SerializedName("latitude") val latitude: Double?,
+    @SerializedName("longitude") val longitude: Double?,
+    @SerializedName("notes") val notes: String?,
+    @SerializedName("status") val status: String?,
+    @SerializedName("history") val history: List<BookingHistoryResponse?>?,
+)
+
+data class BookingHistoryResponse(
+    @SerializedName("id") val id: String?,
+    @SerializedName("status") val status: String?,
+    @SerializedName("timestamp") val timestamp: String?,
+)
+
+fun BookingResponse.toDomain(): Booking = Booking(
+    id = requireNotNull(id),
+    customer = requireNotNull(customer),
+    service = requireNotNull(service),
+    slot = Instant.parse(requireNotNull(slot)),
+    address = requireNotNull(address),
+    latitude = requireNotNull(latitude),
+    longitude = requireNotNull(longitude),
+    notes = requireNotNull(notes),
+    status = BookingStatus.fromWireValue(requireNotNull(status)),
+    history = requireNotNull(history).map {
+        val entry = requireNotNull(it)
+        BookingHistoryEntry(
+            id = requireNotNull(entry.id),
+            status = BookingStatus.fromWireValue(requireNotNull(entry.status)),
+            timestamp = Instant.parse(requireNotNull(entry.timestamp)),
+        )
+    },
+)
