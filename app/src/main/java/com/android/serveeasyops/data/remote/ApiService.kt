@@ -1,18 +1,30 @@
 package com.android.serveeasyops.data.remote
 
 import com.android.serveeasyops.data.remote.dto.BookingResponse
+import com.android.serveeasyops.data.remote.dto.BookingPageResponse
 import com.android.serveeasyops.data.remote.dto.LoginRequest
 import com.android.serveeasyops.data.remote.dto.LoginResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 import retrofit2.http.Path
 import retrofit2.http.Tag
 
 interface ApiService {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
+
+    @GET("admin/bookings")
+    suspend fun getBookings(
+        @Query("page") page: Int,
+        @Query("status") status: String? = null,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+        @Query("q") customerQuery: String? = null,
+        @Tag requiresSession: RequiresSession = RequiresSession,
+    ): Response<BookingPageResponse>
 
     @GET("admin/bookings/{id}")
     suspend fun getBooking(

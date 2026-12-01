@@ -3,7 +3,7 @@ package com.android.serveeasyops.data.remote
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.serveeasyops.data.remote.dto.toDomain
-import com.android.serveeasyops.di.BookingRepositoryEntryPoint
+import com.android.serveeasyops.di.MockTestEntryPoint
 import com.android.serveeasyops.domain.model.BookingStatus
 import com.android.serveeasyops.data.repository.SignInResult
 import dagger.hilt.android.EntryPointAccessors
@@ -19,7 +19,7 @@ class MockBookingSmokeTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val dependencies = EntryPointAccessors.fromApplication(
             instrumentation.targetContext,
-            BookingRepositoryEntryPoint::class.java,
+            MockTestEntryPoint::class.java,
         )
         val repository = dependencies.bookingRepository()
         val sessions = dependencies.sessionRepository()

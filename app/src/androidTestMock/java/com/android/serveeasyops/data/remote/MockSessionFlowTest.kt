@@ -15,7 +15,7 @@ import com.android.serveeasyops.MainActivity
 import com.android.serveeasyops.data.local.KeystoreSessionStorage
 import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.remote.dto.LoginRequest
-import com.android.serveeasyops.di.BookingRepositoryEntryPoint
+import com.android.serveeasyops.di.MockTestEntryPoint
 import com.android.serveeasyops.domain.model.SessionRole
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
@@ -35,7 +35,7 @@ class MockSessionFlowTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val graph get() =
-        EntryPointAccessors.fromApplication(context, BookingRepositoryEntryPoint::class.java)
+        EntryPointAccessors.fromApplication(context, MockTestEntryPoint::class.java)
 
     @Test
     fun mockLoginReturnsContractResponses() = runBlocking<Unit> {

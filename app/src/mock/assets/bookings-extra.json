@@ -1,0 +1,62 @@
+[
+  {
+    "id": "booking-002",
+    "customer": "Bikash Thapa",
+    "service": "Plumbing",
+    "slot": "2026-11-30T18:15:00Z",
+    "address": "20 Example Road, Kathmandu",
+    "latitude": 27.7172,
+    "longitude": 85.324,
+    "notes": "",
+    "status": "PENDING",
+    "history": []
+  },
+  {
+    "id": "booking-003",
+    "customer": "Nima Sherpa",
+    "service": "Electrical repair",
+    "slot": "2026-12-01T10:00:00Z",
+    "address": "21 Example Road, Kathmandu",
+    "latitude": 27.7172,
+    "longitude": 85.324,
+    "notes": "",
+    "status": "CONFIRMED",
+    "history": []
+  },
+  {
+    "id": "booking-004",
+    "customer": "Asha Rai",
+    "service": "AC service",
+    "slot": "2026-12-01T11:30:00Z",
+    "address": "22 Example Road, Kathmandu",
+    "latitude": 27.7172,
+    "longitude": 85.324,
+    "notes": "",
+    "status": "IN_PROGRESS",
+    "history": []
+  },
+  {
+    "id": "booking-005",
+    "customer": "Mina Gurung",
+    "service": "Home cleaning",
+    "slot": "2026-12-01T18:15:00Z",
+    "address": "23 Example Road, Kathmandu",
+    "latitude": 27.7172,
+    "longitude": 85.324,
+    "notes": "",
+    "status": "COMPLETED",
+    "history": []
+  },
+  {
+    "id": "booking-006",
+    "customer": "Ravi Shrestha",
+    "service": "Plumbing",
+    "slot": "2026-12-02T09:00:00Z",
+    "address": "24 Example Road, Kathmandu",
+    "latitude": 27.7172,
+    "longitude": 85.324,
+    "notes": "",
+    "status": "CANCELLED",
+    "history": []
+  }
+]

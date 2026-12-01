@@ -14,9 +14,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 
 class MockApiInterceptor(context: Context) : Interceptor {
-    private val fixture by lazy {
-        context.assets.open("booking-001.json").bufferedReader().use { it.readText() }
-    }
+    private val bookings = MockBookings(context.assets)
     private val accounts by lazy {
         context.assets.open("mock-accounts.json").bufferedReader().use { reader ->
             JsonParser.parseReader(reader).asJsonArray.map { entry ->
@@ -34,11 +32,19 @@ class MockApiInterceptor(context: Context) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val segments = request.url.pathSegments
-        val bookingRoute = request.method == "GET" && segments.size == 3 &&
-            segments[0] == "admin" && segments[1] == "bookings" && segments[2].isNotEmpty()
+        val bookingRoute = request.method == "GET" && segments.take(2) == listOf("admin", "bookings")
         return when {
             request.method == "POST" && segments == listOf("auth", "login") -> login(request)
-            bookingRoute -> booking(request, segments[2])
+            bookingRoute && segments.size == 2 -> authorized(request) {
+                val page = bookings.page(request.url)
+                if (page == null) errorResponse(request, 400, "invalid_booking_filters")
+                else response(request, 200, page.toString())
+            }
+            bookingRoute && segments.size == 3 && segments[2].isNotEmpty() -> authorized(request) {
+                val detail = bookings.detail(segments[2])
+                if (detail == null) errorResponse(request, 404, "booking_not_found")
+                else response(request, 200, detail.toString())
+            }
             else -> errorResponse(request, 404, "route_not_found")
         }
     }
@@ -70,13 +76,12 @@ class MockApiInterceptor(context: Context) : Interceptor {
         return response(request, 200, body.toString())
     }
 
-    private fun booking(request: Request, id: String): Response {
+    private inline fun authorized(request: Request, action: () -> Response): Response {
         val authorization = request.header("Authorization")
         if (accounts.none { it.token != null && authorization == "Bearer ${it.token}" }) {
             return errorResponse(request, 401, "invalid_session")
         }
-        return if (id == "booking-001") response(request, 200, fixture)
-        else errorResponse(request, 404, "booking_not_found")
+        return action()
     }
 
     private fun errorResponse(request: Request, status: Int, error: String): Response =

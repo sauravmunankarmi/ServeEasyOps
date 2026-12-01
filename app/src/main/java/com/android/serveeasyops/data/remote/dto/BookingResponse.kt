@@ -25,7 +25,11 @@ data class BookingHistoryResponse(
     @SerializedName("timestamp") val timestamp: String?,
 )
 
-fun BookingResponse.toDomain(): Booking = Booking(
+fun BookingResponse.toDomain(): Booking = toBooking(requireNotNull(history))
+
+internal fun BookingResponse.toSummary(): Booking = toBooking(emptyList())
+
+private fun BookingResponse.toBooking(events: List<BookingHistoryResponse?>): Booking = Booking(
     id = requireNotNull(id),
     customer = requireNotNull(customer),
     service = requireNotNull(service),
@@ -35,7 +39,7 @@ fun BookingResponse.toDomain(): Booking = Booking(
     longitude = requireNotNull(longitude),
     notes = requireNotNull(notes),
     status = BookingStatus.fromWireValue(requireNotNull(status)),
-    history = requireNotNull(history).map {
+    history = events.map {
         val entry = requireNotNull(it)
         BookingHistoryEntry(
             id = requireNotNull(entry.id),
