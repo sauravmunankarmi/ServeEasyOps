@@ -1,3 +1,19 @@
 <resources>
     <string name="app_name">ServeEasy Ops</string>
+    <string name="login_email">Work email</string>
+    <string name="login_password">Password</string>
+    <string name="login_sign_in">Sign in</string>
+    <string name="login_submitting">Signing in…</string>
+    <string name="login_email_required">Enter your work email.</string>
+    <string name="login_email_invalid">Enter a valid email address.</string>
+    <string name="login_password_required">Enter your password.</string>
+    <string name="login_invalid_input">Check your email and password, then try again.</string>
+    <string name="login_bad_credentials">Email or password is incorrect. Check both and try again.</string>
+    <string name="login_forbidden_role">Only admin and staff accounts can sign in. Use an authorized work account.</string>
+    <string name="login_connection_error">Could not connect. Check your connection and try again.</string>
+    <string name="login_server_error">Sign-in is unavailable. Try again shortly.</string>
+    <string name="login_storage_error">Could not save your session on this device. Try signing in again.</string>
+    <string name="login_session_expired">Your session expired. Sign in again.</string>
+    <string name="today_title">Today</string>
+    <string name="session_sign_out">Sign out</string>
 </resources>

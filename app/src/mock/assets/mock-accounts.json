@@ -1,0 +1,19 @@
+[
+  {
+    "email": "admin@example.test",
+    "password": "MockPass123!",
+    "role": "ADMIN",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJBRE1JTiIsImlzcyI6InNlcnZlZWFzeS1tb2NrIn0.FarDVohBdXgvLf1S5GnHRea_B4FAJxZmOHxtNaULGPQ"
+  },
+  {
+    "email": "staff@example.test",
+    "password": "MockPass123!",
+    "role": "STAFF",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdGFmZiIsInJvbGUiOiJTVEFGRiIsImlzcyI6InNlcnZlZWFzeS1tb2NrIn0.07CiCgg9zq9DAEraBHG6GkDvGF6464-uVbOIItWuHWw"
+  },
+  {
+    "email": "guest@example.test",
+    "password": "MockPass123!",
+    "role": "GUEST"
+  }
+]

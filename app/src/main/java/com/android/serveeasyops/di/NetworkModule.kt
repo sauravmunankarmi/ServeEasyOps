@@ -2,8 +2,9 @@ package com.android.serveeasyops.di
 
 import android.content.Context
 import com.android.serveeasyops.BuildConfig
-import com.android.serveeasyops.data.remote.BookingApi
+import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.MockApiInterceptor
+import com.android.serveeasyops.data.remote.SessionAuthInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,8 +20,12 @@ import retrofit2.converter.gson.GsonConverterFactory
 object NetworkModule {
     @Provides
     @Singleton
-    fun provideOkHttpClient(@ApplicationContext context: Context): OkHttpClient =
+    fun provideOkHttpClient(
+        @ApplicationContext context: Context,
+        sessionAuth: SessionAuthInterceptor,
+    ): OkHttpClient =
         OkHttpClient.Builder().apply {
+            addInterceptor(sessionAuth)
             if (BuildConfig.USE_MOCK_API) {
                 addInterceptor(MockApiInterceptor(context))
             }
@@ -36,5 +41,5 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideBookingApi(retrofit: Retrofit): BookingApi = retrofit.create(BookingApi::class.java)
+    fun provideApiService(retrofit: Retrofit): ApiService = retrofit.create(ApiService::class.java)
 }
