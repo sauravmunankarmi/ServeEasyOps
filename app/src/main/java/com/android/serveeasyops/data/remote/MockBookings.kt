@@ -9,15 +9,18 @@ import com.google.gson.JsonParser
 import java.time.Instant
 import okhttp3.HttpUrl
 
-internal class MockBookings(private val assets: AssetManager) {
+internal class MockBookings(private val assets: AssetManager, private val pitch: Boolean) {
+    private val pageSize = if (pitch) 2 else 3
+
     private val ordered by lazy {
-        val first = assets.open("booking-001.json").bufferedReader().use {
-            JsonParser.parseReader(it).asJsonObject
+        val first = if (pitch) emptyList() else assets.open("booking-001.json").bufferedReader().use {
+            listOf(JsonParser.parseReader(it).asJsonObject)
         }
-        val extra = assets.open("bookings-extra.json").bufferedReader().use {
+        val filename = if (pitch) "bookings-pitch.json" else "bookings-extra.json"
+        val extra = assets.open(filename).bufferedReader().use {
             JsonParser.parseReader(it).asJsonArray.map { item -> item.asJsonObject }
         }
-        (listOf(first) + extra)
+        (first + extra)
             .map { BookingFixture(it, Instant.parse(it["slot"].asString), it["id"].asString) }
             .sortedWith(compareBy({ it.slot }, { it.id }))
     }
@@ -49,8 +52,8 @@ internal class MockBookings(private val assets: AssetManager) {
                 (end == null || item.slot < end) &&
                 item.json["customer"].asString.lowercase().contains(query)
         }
-        val offset = (page - 1L) * PAGE_SIZE
-        val rows = if (offset < matches.size) matches.drop(offset.toInt()).take(PAGE_SIZE) else emptyList()
+        val offset = (page - 1L) * pageSize
+        val rows = if (offset < matches.size) matches.drop(offset.toInt()).take(pageSize) else emptyList()
         val items = JsonArray()
         rows.forEach { item -> items.add(item.json.deepCopy().apply { remove("history") }) }
         return JsonObject().apply {
@@ -62,7 +65,4 @@ internal class MockBookings(private val assets: AssetManager) {
 
     private data class BookingFixture(val json: JsonObject, val slot: Instant, val id: String)
 
-    private companion object {
-        const val PAGE_SIZE = 3
-    }
 }

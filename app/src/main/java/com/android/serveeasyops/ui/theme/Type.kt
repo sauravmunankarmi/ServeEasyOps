@@ -6,29 +6,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+// Android's default sans-serif is Roboto.
+private fun opsText(size: Int, line: Int, weight: FontWeight) = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    fontWeight = weight,
+)
+
+internal val Typography = Typography(
+    headlineMedium = opsText(30, 38, FontWeight.SemiBold),
+    titleLarge = opsText(22, 28, FontWeight.SemiBold),
+    titleMedium = opsText(16, 24, FontWeight.SemiBold),
+    bodyLarge = opsText(16, 24, FontWeight.Normal),
+    bodyMedium = opsText(14, 20, FontWeight.Normal),
+    labelLarge = opsText(14, 20, FontWeight.Medium),
 )

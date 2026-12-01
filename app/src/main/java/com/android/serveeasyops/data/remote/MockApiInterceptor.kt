@@ -1,6 +1,7 @@
 package com.android.serveeasyops.data.remote
 
 import android.content.Context
+import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.validation.isValidWorkEmail
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
@@ -14,7 +15,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 
 class MockApiInterceptor(context: Context) : Interceptor {
-    private val bookings = MockBookings(context.assets)
+    private val bookings = MockBookings(context.assets, BuildConfig.USE_PITCH_BOOKINGS)
     private val accounts by lazy {
         context.assets.open("mock-accounts.json").bufferedReader().use { reader ->
             JsonParser.parseReader(reader).asJsonArray.map { entry ->

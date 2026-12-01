@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.data.local.booking.BookingDatabase
 import dagger.Module
 import dagger.Provides
@@ -20,10 +21,17 @@ object BookingStorageModule {
     @Provides
     @Singleton
     fun provideBookingDatabase(@ApplicationContext context: Context): BookingDatabase =
-        Room.databaseBuilder(context, BookingDatabase::class.java, "bookings.db").build()
+        Room.databaseBuilder(
+            context,
+            BookingDatabase::class.java,
+            if (BuildConfig.USE_PITCH_BOOKINGS) "bookings-pitch.db" else "bookings.db",
+        ).build()
 
     @Provides
     @Singleton
     fun provideBookingPreferences(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("booking_preferences") }
+        PreferenceDataStoreFactory.create {
+            val name = if (BuildConfig.USE_PITCH_BOOKINGS) "booking_preferences_pitch" else "booking_preferences"
+            context.preferencesDataStoreFile(name)
+        }
 }

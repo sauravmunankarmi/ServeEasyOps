@@ -32,6 +32,9 @@ android {
 
             buildConfigField("String", "BASE_URL", "\"https://mock.example.invalid/\"")
             buildConfigField("boolean", "USE_MOCK_API", "true")
+            val dataset = providers.gradleProperty("mockBookingDataset").orElse("contract").get()
+            require(dataset in setOf("contract", "pitch")) { "mockBookingDataset must be contract or pitch" }
+            buildConfigField("boolean", "USE_PITCH_BOOKINGS", (dataset == "pitch").toString())
         }
         create("staging") {
             dimension = "environment"
@@ -39,6 +42,7 @@ android {
 
             buildConfigField("String", "BASE_URL", "\"https://staging.example.com/\"")
             buildConfigField("boolean", "USE_MOCK_API", "false")
+            buildConfigField("boolean", "USE_PITCH_BOOKINGS", "false")
         }
     }
 

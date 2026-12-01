@@ -20,3 +20,5 @@ data class BookingWithHistory(
 }
 
 data class BookingStatusCount(val status: String, val count: Int)
+
+data class DayBookingRow(val complete: Boolean, @Embedded val booking: BookingEntity?)

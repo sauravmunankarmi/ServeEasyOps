@@ -33,6 +33,20 @@ class BookingDaoTest {
     fun closeDatabase() = database.close()
 
     @Test
+    fun todayCountUpdatesForPendingAtMidnightAndIgnoresTomorrow() = runBlocking {
+        val date = LocalDate.of(2026, 12, 2)
+        val zone = ZoneId.of("Asia/Kathmandu")
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val counts = dao.observeStatusCounts(start, end)
+        assertEquals(emptyList<BookingStatusCount>(), counts.first())
+        dao.upsertBookings(listOf(fixture("today", "Mira Shrestha", start)))
+        assertEquals(listOf(BookingStatusCount("PENDING", 1)), counts.first())
+        dao.upsertBookings(listOf(fixture("tomorrow", "Bikash Rai", end)))
+        assertEquals(listOf(BookingStatusCount("PENDING", 1)), counts.first())
+    }
+
+    @Test
     fun bookingAndOrderedHistoryAreObservedTogetherAndReplayIsIdempotent() = runBlocking {
         val slot = Instant.parse("2026-12-01T10:00:00Z")
         val booking = fixture("booking-1", "Asha Sharma", slot.toEpochMilli(), "CONFIRMED")

@@ -7,6 +7,12 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+private const val DAY_BOOKING_MEMBERSHIP = """
+    (NOT EXISTS (SELECT 1 FROM booking_page_keys WHERE filterKey = :filterKey)
+        OR EXISTS (SELECT 1 FROM booking_query_entries AS entry
+            WHERE entry.filterKey = :filterKey AND entry.bookingId = b.id))
+"""
+
 @Dao
 interface BookingDao {
     @Upsert
@@ -27,11 +33,24 @@ interface BookingDao {
     fun observeBooking(id: String): Flow<BookingWithHistory?>
 
     @Query("""
-        SELECT status, COUNT(*) AS count FROM bookings
+        SELECT status, COUNT(*) AS count FROM bookings AS b
         WHERE slot >= :startInclusive AND slot < :endExclusive
+            AND """ + DAY_BOOKING_MEMBERSHIP + """
         GROUP BY status
     """)
-    fun observeStatusCounts(startInclusive: Long, endExclusive: Long): Flow<List<BookingStatusCount>>
+    fun observeStatusCounts(
+        startInclusive: Long, endExclusive: Long, filterKey: String? = null,
+    ): Flow<List<BookingStatusCount>>
+
+    // A left join returns the completion marker even when the day has no bookings.
+    @Query("""
+        SELECT b.*, snapshot.complete
+        FROM (SELECT EXISTS (SELECT 1 FROM booking_page_keys WHERE filterKey = :filterKey) AS complete) AS snapshot
+        LEFT JOIN bookings AS b ON b.slot >= :startInclusive AND b.slot < :endExclusive
+            AND """ + DAY_BOOKING_MEMBERSHIP + """
+        ORDER BY b.slot, b.id
+    """)
+    fun observeDay(startInclusive: Long, endExclusive: Long, filterKey: String): Flow<List<DayBookingRow>>
 
     @Query("""
         SELECT * FROM bookings AS b

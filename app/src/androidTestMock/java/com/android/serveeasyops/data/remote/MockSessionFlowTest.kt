@@ -1,6 +1,7 @@
 package com.android.serveeasyops.data.remote
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -58,7 +59,7 @@ class MockSessionFlowTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 waitForText("Sign in")
-                compose.onNodeWithText("Sign in").performClick()
+                compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
                 waitForText("Enter your work email.")
                 waitForText("Enter your password.")
 
@@ -66,17 +67,17 @@ class MockSessionFlowTest {
                 field("Password", PASSWORD)
                 scenario.recreate()
                 waitForText("guest@example.test")
-                compose.onNodeWithText("Sign in").performClick()
-                waitForText("Only admin and staff accounts can sign in. Use an authorized work account.")
+                compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
+                waitForText("This app is for staff and admins")
                 compose.onNodeWithText("guest@example.test").assertIsDisplayed()
 
                 field("Work email", "admin@example.test")
                 field("Password", "wrong")
-                compose.onNodeWithText("Sign in").performClick()
-                waitForText("Email or password is incorrect. Check both and try again.")
+                compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
+                waitForText("Check your email and password")
                 compose.onNodeWithText("admin@example.test").assertIsDisplayed()
                 field("Password", PASSWORD)
-                compose.onNodeWithText("Sign in").performClick()
+                compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
                 waitForText("Today")
 
                 runBlocking(Dispatchers.IO) {
@@ -94,11 +95,11 @@ class MockSessionFlowTest {
                 waitForText("Today")
                 compose.onNodeWithText("Sign out").performClick()
                 waitForText("Sign in")
-                compose.onNodeWithText("Sign in").performClick()
+                compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
                 waitForText("Enter your password.")
                 field("Work email", "staff@example.test")
                 field("Password", PASSWORD)
-                compose.onNodeWithText("Sign in").performClick()
+                compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
                 waitForText("Today")
 
                 runBlocking(Dispatchers.IO) {
@@ -125,7 +126,8 @@ class MockSessionFlowTest {
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText(text).assertIsDisplayed()
+        val matcher = if (text == "Sign in") hasText(text) and hasClickAction() else hasText(text)
+        compose.onNode(matcher).assertIsDisplayed()
     }
 
     private companion object {

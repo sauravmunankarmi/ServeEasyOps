@@ -1,0 +1,68 @@
+[
+  {
+    "id": "pitch-nisha",
+    "customer": "Nisha Karki",
+    "service": "Bathroom refresh",
+    "slot": "2026-12-02T03:15:00Z",
+    "status": "IN_PROGRESS",
+    "address": "24 Baluwatar Road, Kathmandu",
+    "latitude": 27.7274,
+    "longitude": 85.3308,
+    "notes": "",
+    "history": []
+  },
+  {
+    "id": "pitch-mira",
+    "customer": "Mira Shrestha",
+    "service": "Kitchen deep clean",
+    "slot": "2026-12-02T04:45:00Z",
+    "status": "PENDING",
+    "address": "18 Lazimpat Road, Kathmandu",
+    "latitude": 27.7217,
+    "longitude": 85.3207,
+    "notes": "Use the side entrance beside the pharmacy.",
+    "history": [
+      {
+        "id": "pitch-mira-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-02T03:27:00Z"
+      }
+    ]
+  },
+  {
+    "id": "pitch-asha",
+    "customer": "Asha Sharma",
+    "service": "Home cleaning",
+    "slot": "2026-12-02T07:15:00Z",
+    "status": "CONFIRMED",
+    "address": "7 Kamaladi Road, Kathmandu",
+    "latitude": 27.71,
+    "longitude": 85.3196,
+    "notes": "",
+    "history": []
+  },
+  {
+    "id": "pitch-rohan",
+    "customer": "Rohan Thapa",
+    "service": "Sofa cleaning",
+    "slot": "2026-12-02T09:15:00Z",
+    "status": "PENDING",
+    "address": "32 Maharajgunj Road, Kathmandu",
+    "latitude": 27.7352,
+    "longitude": 85.3297,
+    "notes": "",
+    "history": []
+  },
+  {
+    "id": "pitch-bikash",
+    "customer": "Bikash Rai",
+    "service": "Home cleaning",
+    "slot": "2026-12-03T05:15:00Z",
+    "status": "CONFIRMED",
+    "address": "9 Bansbari Road, Kathmandu",
+    "latitude": 27.7461,
+    "longitude": 85.3409,
+    "notes": "",
+    "history": []
+  }
+]
