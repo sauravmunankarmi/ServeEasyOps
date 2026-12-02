@@ -36,16 +36,23 @@ import java.time.format.DateTimeFormatter
 internal fun BookingDetailRoute(id: String, zone: ZoneId, viewModel: BookingDetailViewModel, onClose: () -> Unit) = key(id) {
     val detail by remember(id) { viewModel.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
     val request by viewModel.request.collectAsStateWithLifecycle()
+    val sharing = viewModel.sharing?.let { rememberVisitSharing(it, detail?.booking) }
     LaunchedEffect(id) { viewModel.load(id) }
     BookingSheet(detail, request.takeIf { it.id == id } ?: DetailRequest(id), zone, onClose,
-        onRetry = { viewModel.load(id) }, onChange = { viewModel.change(id, it) })
+        onRetry = { viewModel.load(id) },
+        sharingContent = { sharing?.let { VisitSharingControls(id, it) } },
+        onChange = { target ->
+            viewModel.change(id, target) {
+                if (target == BookingStatus.IN_PROGRESS) sharing?.start?.invoke(false)
+            }
+        })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookingSheet(
     detail: BookingDetail?, request: DetailRequest, zone: ZoneId, onClose: () -> Unit,
-    onRetry: () -> Unit, onChange: (BookingStatus) -> Unit,
+    onRetry: () -> Unit, sharingContent: @Composable () -> Unit = {}, onChange: (BookingStatus) -> Unit,
 ) {
     val booking = detail?.booking
     ModalBottomSheet(
@@ -87,7 +94,7 @@ internal fun BookingSheet(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    BookingContent(detail, request, zone, onRetry) {
+                    BookingContent(detail, request, zone, onRetry, sharingContent) {
                         pendingFocus = it
                         onChange(it)
                     }
@@ -100,7 +107,8 @@ internal fun BookingSheet(
 }
 
 @Composable
-private fun BookingContent(detail: BookingDetail, request: DetailRequest, zone: ZoneId, onRetry: () -> Unit, onChange: (BookingStatus) -> Unit) {
+private fun BookingContent(detail: BookingDetail, request: DetailRequest, zone: ZoneId, onRetry: () -> Unit,
+    sharingContent: @Composable () -> Unit, onChange: (BookingStatus) -> Unit) {
     val booking = detail.booking
     val locale = LocalConfiguration.current.locales[0]
     val visitFormat = remember(locale, zone) { DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm", locale).withZone(zone) }
@@ -133,6 +141,7 @@ private fun BookingContent(detail: BookingDetail, request: DetailRequest, zone: 
             )
         }
         BookingActions(booking.status, !request.busy && detail.canQueue, onChange)
+        if (booking.status == BookingStatus.IN_PROGRESS) sharingContent()
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.history), style = MaterialTheme.typography.titleLarge)
             // The newest server or queued event appears first.

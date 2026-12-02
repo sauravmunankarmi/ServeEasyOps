@@ -18,13 +18,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
+import com.android.serveeasyops.data.location.currentDeviceLocation
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.tasks.CancellationTokenSource
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 internal enum class LocationAccess { FIRST_REQUEST, DENIED, SETTINGS, APPROXIMATE, PRECISE }
 
@@ -87,26 +82,7 @@ internal fun rememberMapLocation(): MapLocationState {
 }
 
 internal suspend fun currentMapLocation(context: Context, precise: Boolean): LatLng? =
-    withTimeoutOrNull(10_000L) {
-        suspendCancellableCoroutine { continuation ->
-            val cancellation = CancellationTokenSource()
-            continuation.invokeOnCancellation { cancellation.cancel() }
-            try {
-                val priority = if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
-                LocationServices.getFusedLocationProviderClient(context)
-                    .getCurrentLocation(priority, cancellation.token)
-                    .addOnCompleteListener { task ->
-                        if (continuation.isActive) {
-                            continuation.resume(if (task.isSuccessful) task.result?.let {
-                                LatLng(it.latitude, it.longitude)
-                            } else null)
-                        }
-                    }
-            } catch (_: SecurityException) {
-                if (continuation.isActive) continuation.resume(null)
-            }
-        }
-    }
+    currentDeviceLocation(context, precise)?.let { LatLng(it.latitude, it.longitude) }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

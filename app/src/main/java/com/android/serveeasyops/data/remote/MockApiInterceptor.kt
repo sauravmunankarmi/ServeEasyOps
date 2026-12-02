@@ -6,6 +6,7 @@ import android.util.Log
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.validation.isValidWorkEmail
 import java.time.Clock
+import java.time.Instant
 import com.android.serveeasyops.domain.model.BookingStatus
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
@@ -25,6 +26,7 @@ class MockApiInterceptor internal constructor(
     internal val controls: MockNetworkControls = MockNetworkControls(),
 ) : Interceptor {
     private val services = MockServices(context.getSharedPreferences("mock_services", Context.MODE_PRIVATE))
+    private val locationReports = ArrayDeque<AcceptedLocation>()
     constructor(context: Context, clock: Clock) : this(
         context,
         MockBookings(
@@ -54,6 +56,8 @@ class MockApiInterceptor internal constructor(
         val segments = request.url.pathSegments
         val bookingRoute = request.method == "GET" && segments.take(2) == listOf("admin", "bookings")
         return when {
+            request.method == "POST" && segments == listOf("staff", "location") ->
+                authorized(request) { reportLocation(request) }
             segments.firstOrNull() == "services" -> authorized(request) { catalogue(request, segments) }
             request.method == "POST" && segments == listOf("auth", "login") -> login(request)
             bookingRoute && segments.size == 2 -> authorized(request) {
@@ -72,6 +76,38 @@ class MockApiInterceptor internal constructor(
             else -> errorResponse(request, 404, "route_not_found")
         }
     }
+
+    private fun reportLocation(request: Request): Response {
+        val json = readJson(request) ?: return errorResponse(request, 400, "invalid_location")
+        fun coordinate(key: String): Double? = json[key]
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
+        val lat = coordinate("lat")?.takeIf { it in -90.0..90.0 }
+        val lng = coordinate("lng")?.takeIf { it in -180.0..180.0 }
+        val id = json.string("booking_id")?.takeIf(String::isNotBlank)
+        val recorded = json.string("recorded_at")?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (lat == null || lng == null || id == null || recorded == null) {
+            return errorResponse(request, 400, "invalid_location")
+        }
+        val received = synchronized(bookings) {
+            val booking = bookings.detail(id) ?: return errorResponse(request, 404, "booking_not_found")
+            if (booking["status"].asString != BookingStatus.IN_PROGRESS.toWireValue()) {
+                return errorResponse(request, 409, "booking_not_in_progress")
+            }
+            Instant.now().also { received ->
+                synchronized(locationReports) {
+                    if (locationReports.size == 24) locationReports.removeFirst()
+                    locationReports.addLast(AcceptedLocation(StaffLocationReport(lat, lng, id, recorded.toString()), received))
+                }
+            }
+        }
+        if (BuildConfig.DEBUG) Log.d("VisitLocation", "accepted booking=$id recorded_at=$recorded received_at=$received")
+        return response(request, 200, """{"accepted":true}""")
+    }
+
+    internal fun acceptedLocations(): List<AcceptedLocation> =
+        synchronized(locationReports) { locationReports.toList() }
+
+    internal data class AcceptedLocation(val report: StaffLocationReport, val receivedAt: Instant)
 
     private fun catalogue(request: Request, path: List<String>): Response {
         val method = request.method

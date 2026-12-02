@@ -82,6 +82,15 @@ class BookingRepository internal constructor(
     fun observeBooking(id: String): Flow<Booking?> =
         observeDetail(id).map { it?.booking }
 
+    internal fun canKeepSharing(id: String): Flow<Boolean> = accountScope.flatMapLatest { account ->
+        dao.observeSyncDetail(id).map { row ->
+            val server = row?.booking?.status
+            val pending = row?.pending?.filter { it.accountScope == account }?.maxByOrNull { it.sequence }
+            server != BookingStatus.CANCELLED.toWireValue() &&
+                server != BookingStatus.COMPLETED.toWireValue() &&
+                (pending?.target ?: server) == BookingStatus.IN_PROGRESS.toWireValue()
+        }
+    }.distinctUntilChanged()
     internal fun observeDetail(id: String): Flow<BookingDetail?> = accountScope.flatMapLatest { account ->
         dao.observeSyncDetail(id).map { row ->
             row?.let { detail ->

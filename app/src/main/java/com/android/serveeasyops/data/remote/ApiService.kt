@@ -18,6 +18,12 @@ import retrofit2.http.PUT
 import com.google.gson.JsonObject
 
 interface ApiService {
+    @POST("staff/location")
+    suspend fun reportLocation(
+        @Body report: StaffLocationReport,
+        @Tag expectedSession: StoredSession,
+        @Tag auth: RequiresSession = RequiresSession,
+    ): Response<Void>
     @GET("services")
     suspend fun getServices(@Query("page") page: Int, @Query("q") query: String,
         @Tag expectedSession: StoredSession? = null, @Tag auth: RequiresSession = RequiresSession): Response<JsonObject>

@@ -58,7 +58,7 @@ internal class MockBookings(
     @Synchronized
     fun changeFromServer(id: String, target: BookingStatus): JsonObject? {
         val revision = detail(id)?.get("revision")?.asLong ?: return null
-        return changeStatus(id, target, revision).second
+        return changeStatus(id, target, revision, external = true).second
     }
 
     @Synchronized
@@ -73,6 +73,7 @@ internal class MockBookings(
         expectedRevision: Long,
         account: String? = null,
         mutationId: String? = null,
+        external: Boolean = false,
     ): Pair<Int, JsonObject?> {
         val replayKey = if (account != null && mutationId != null) "mutation:$account:$mutationId" else null
         val saved = replayKey?.let { changes.getString(it, null) }
@@ -86,7 +87,8 @@ internal class MockBookings(
         val record = ordered.firstOrNull { it.id == id } ?: return 404 to null
         val revision = record.json["revision"].asLong
         val current = BookingStatus.fromWireValue(record.json["status"].asString)
-        if (revision != expectedRevision || !current.canTransitionTo(target)) return 409 to null
+        val canCancelRemotely = external && current == BookingStatus.IN_PROGRESS && target == BookingStatus.CANCELLED
+        if (revision != expectedRevision || (!canCancelRemotely && !current.canTransitionTo(target))) return 409 to null
 
         val updated = record.json.deepCopy().apply {
             addProperty("status", target.toWireValue())

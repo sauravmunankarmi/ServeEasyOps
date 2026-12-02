@@ -40,6 +40,13 @@ class MockSyncControlsReceiver : BroadcastReceiver() {
                     }
                     "drop-socket" -> graph.mockBookingSocket().setDisconnected(true)
                     "resume-socket" -> graph.mockBookingSocket().setDisconnected(false)
+                    "location500" -> true.also { mock.controls.failNext("POST", "/staff/location") }
+                    "inspect-location" -> true.also {
+                        val samples = mock.acceptedLocations()
+                        pending.resultData = samples.joinToString(separator = "; ", prefix = "accepted=${samples.size} ") {
+                            "booking=${it.report.bookingId} recorded_at=${it.report.recordedAt} received_at=${it.receivedAt}"
+                        }
+                    }
                     "slow-search", "expire-catalogue", "catalogue-load500", "catalogue-append500",
                     "catalogue-save500", "catalogue-toggle500" -> true.also {
                         mock.controls.catalogueFault(mode)

@@ -1,4 +1,11 @@
 <resources>
+    <string name="sharing_channel">Visit location sharing</string>
+    <string name="sharing_title">Location sharing</string>
+    <string name="sharing_customer">Sharing location for %1$s</string>
+    <string name="sharing_off">Visit started · Location sharing off</string>
+    <string name="sharing_other_visit">Sharing location for %1$s. Stop that visit’s sharing before enabling this one.</string>
+    <string name="sharing_enable">Enable sharing</string>
+    <string name="sharing_stop">Stop sharing</string>
     <string name="visit_map">Visit map</string>
     <string name="view_schedule">View schedule</string>
     <string name="map_key">Map key</string>

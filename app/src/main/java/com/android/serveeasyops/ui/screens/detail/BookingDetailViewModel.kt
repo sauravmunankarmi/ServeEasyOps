@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.serveeasyops.R
 import com.android.serveeasyops.data.repository.BookingRepository
+import com.android.serveeasyops.data.location.VisitSharingController
 import com.android.serveeasyops.domain.model.BookingStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -19,7 +20,11 @@ internal data class DetailRequest(
 )
 
 @HiltViewModel
-class BookingDetailViewModel @Inject constructor(private val repository: BookingRepository) : ViewModel() {
+class BookingDetailViewModel internal constructor(
+    private val repository: BookingRepository,
+    internal val sharing: VisitSharingController? = null,
+) : ViewModel() {
+    @Inject constructor(sharing: VisitSharingController, repository: BookingRepository) : this(repository, sharing)
     private val requests = MutableStateFlow(DetailRequest())
     internal val request = requests.asStateFlow()
     private var read: Job? = null
@@ -49,7 +54,7 @@ class BookingDetailViewModel @Inject constructor(private val repository: Booking
         }
     }
 
-    internal fun change(id: String, target: BookingStatus) {
+    internal fun change(id: String, target: BookingStatus, onAccepted: () -> Unit = {}) {
         val previous = requests.value
         if (id != previous.id || previous.busy || previous.missing) return
         val token = generation
@@ -58,6 +63,7 @@ class BookingDetailViewModel @Inject constructor(private val repository: Booking
             try {
                 repository.queueStatusChange(id, target)
                 publish(token, previous)
+                if (token == generation) onAccepted()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
