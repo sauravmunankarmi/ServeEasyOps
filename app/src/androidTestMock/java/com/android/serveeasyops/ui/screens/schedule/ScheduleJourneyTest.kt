@@ -12,12 +12,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.serveeasyops.data.local.BookingPreferences
+import com.android.serveeasyops.data.local.MemorySessionStorage
+import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.local.booking.BookingDatabase
 import com.android.serveeasyops.data.remote.MockApiInterceptor
 import com.android.serveeasyops.data.remote.MockBookings
-import com.android.serveeasyops.data.remote.dto.LoginRequest
+import com.android.serveeasyops.data.remote.MockNetworkControls
+import com.android.serveeasyops.data.remote.SessionAuthInterceptor
 import com.android.serveeasyops.data.remote.dto.StatusChangeRequest
 import com.android.serveeasyops.data.repository.BookingRepository
+import com.android.serveeasyops.data.repository.DefaultSessionRepository
+import com.android.serveeasyops.data.repository.SignInResult
 import com.android.serveeasyops.di.NetworkModule
 import com.android.serveeasyops.di.pitchClock
 import com.android.serveeasyops.domain.model.BookingStatus
@@ -37,12 +42,14 @@ class ScheduleJourneyTest {
     private val prefsFile by lazy { context.cacheDir.resolve("$name.preferences_pb") }
     private val prefsJob = SupervisorJob()
     private val db by lazy { Room.inMemoryDatabaseBuilder(context, BookingDatabase::class.java).build() }
-    private var token: String? = null
+    private val sessions = SessionManager(MemorySessionStorage())
+    private val controls = MockNetworkControls()
+    private val server by lazy { MockBookings(context.assets, true, storage, pitchClock) }
+    @Volatile private var autoSync = true
     @Volatile private var failPage: Int? = null
     @Volatile private var failDetail = false
     private val api by lazy {
-        val fake = MockBookings(context.assets, true, storage, pitchClock)
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
+        val client = OkHttpClient.Builder().addInterceptor(SessionAuthInterceptor(sessions)).addInterceptor { chain ->
             val url = chain.request().url
             if (failDetail && url.pathSegments.size == 3 && url.pathSegments.take(2) == listOf("admin", "bookings")) {
                 throw java.io.IOException("Simulated detail failure")
@@ -50,15 +57,17 @@ class ScheduleJourneyTest {
             if (failPage != null && url.queryParameter("page")?.toIntOrNull() == failPage) {
                 throw java.io.IOException("Simulated page failure")
             }
-            val request = chain.request().newBuilder()
-            token?.let { request.header("Authorization", "Bearer $it") }
-            chain.proceed(request.build())
-        }.addInterceptor(MockApiInterceptor(context, fake)).build()
+            chain.proceed(chain.request())
+        }.addInterceptor(MockApiInterceptor(context, server, controls)).build()
         NetworkModule.provideApiService(NetworkModule.provideRetrofit(client))
     }
-    private val repository by lazy {
+    private val repository: BookingRepository by lazy {
         val prefs = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + prefsJob)) { prefsFile }
-        BookingRepository(api, db, BookingPreferences(prefs))
+        BookingRepository(api, db, BookingPreferences(prefs), sessions) { account ->
+            if (autoSync) CoroutineScope(Dispatchers.IO + prefsJob).launch {
+                repository.syncPendingStatusChanges(account)
+            }
+        }
     }
     private val today by lazy { TodayViewModel(repository, pitchClock) }
     private val all by lazy { AllBookingsViewModel(SavedStateHandle(), repository, pitchClock) }
@@ -69,13 +78,17 @@ class ScheduleJourneyTest {
         all.viewModelScope.cancel()
         detail.viewModelScope.cancel()
         runBlocking { prefsJob.cancelAndJoin() }
+        sessions.signOut()
         db.close()
         prefsFile.delete()
         context.deleteSharedPreferences(name)
     }
 
     private fun signIn() = runBlocking {
-        token = requireNotNull(api.login(LoginRequest("staff@example.test", "MockPass123!")).body()?.accessToken)
+        Assert.assertEquals(
+            SignInResult.SUCCESS,
+            DefaultSessionRepository(api, sessions).signIn("staff@example.test", "MockPass123!"),
+        )
     }
 
     private fun schedule(waitForVisits: Boolean = true) {
@@ -104,6 +117,9 @@ class ScheduleJourneyTest {
         compose.onNodeWithText("Confirm booking").performScrollTo().performClick()
         await(hasText("Start visit") and isEnabled())
         compose.onAllNodesWithText("Confirmed").onFirst().assertIsDisplayed()
+        compose.waitUntil(10000) {
+            runBlocking { repository.observeDetail("pitch-mira").first()?.waitingToSync == false }
+        }
         val cached = runBlocking { repository.observeBooking("pitch-mira").first() }!!
         Assert.assertEquals(BookingStatus.CONFIRMED, cached.status)
         Assert.assertEquals(1, cached.history.count { it.status == BookingStatus.CONFIRMED })
@@ -194,16 +210,62 @@ class ScheduleJourneyTest {
         await(hasText("Nisha Karki"))
     }
 
-    @Test fun cachedDetailRemainsReadableAndRetryRestoresActions() {
+    @Test fun cachedDetailRemainsReadableAndActionsWorkOffline() {
         schedule()
         failDetail = true
         compose.onNodeWithText("NEXT VISIT").performClick()
         await(hasText("Couldn’t load booking details"))
         compose.onNodeWithText("18 Lazimpat Road, Kathmandu").assertIsDisplayed()
-        compose.onNodeWithText("Confirm booking").assertIsNotEnabled()
+        compose.onNodeWithText("Confirm booking").assertIsEnabled()
         failDetail = false
         compose.onNodeWithText("Retry").performClick()
         await(hasText("Confirm booking") and isEnabled())
+    }
+
+    @Test fun pendingLabelSurvivesReopeningAndBelongsToOneBooking() {
+        schedule()
+        autoSync = false
+        controls.offline = true
+        compose.onNodeWithText("NEXT VISIT").performClick()
+        await(hasText("Confirm booking") and isEnabled())
+        compose.onNodeWithText("Confirm booking").performScrollTo().performClick()
+        await(hasText("Waiting to sync"))
+        compose.onNodeWithContentDescription("Close").performClick()
+        await(hasText("NEXT VISIT"))
+        compose.onNode(hasText("1") and hasText("Pending")).assertIsDisplayed()
+        compose.onNode(hasText("2") and hasText("Confirmed")).assertIsDisplayed()
+        compose.onNode(hasText("1") and hasText("In progress")).assertIsDisplayed()
+        compose.onNode(hasText("Mira Shrestha") and hasText("Confirmed")).performScrollTo().performClick()
+        await(hasText("Waiting to sync"))
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Asha Sharma").performScrollTo().performClick()
+        await(hasText("Start visit") and isEnabled())
+        compose.onNodeWithText("Waiting to sync").assertDoesNotExist()
+    }
+
+    @Test fun customerCancellationReplacesTheOptimisticStatusAndExplainsWhy() {
+        schedule()
+        autoSync = false
+        controls.offline = true
+        compose.onNodeWithText("NEXT VISIT").performClick()
+        await(hasText("Confirm booking") and isEnabled())
+        compose.onNodeWithText("Confirm booking").performScrollTo().performClick()
+        await(hasText("Waiting to sync"))
+        Assert.assertTrue(server.cancelAsCustomer("pitch-mira"))
+        controls.reset()
+        runBlocking { repository.syncPendingStatusChanges(checkNotNull(sessions.activeSession.value?.accountScope)) }
+
+        val reason = "Your confirmation couldn't sync. The customer cancelled this visit."
+        await(hasText(reason))
+        compose.onNodeWithText("Waiting to sync").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").performClick()
+        await(hasText("NEXT VISIT"))
+        compose.onNode(hasText("1") and hasText("Pending")).assertIsDisplayed()
+        compose.onNode(hasText("1") and hasText("Confirmed")).assertIsDisplayed()
+        compose.onNode(hasText("1") and hasText("In progress")).assertIsDisplayed()
+        compose.onNode(hasText("Mira Shrestha") and hasText("Cancelled")).performScrollTo().performClick()
+        await(hasText(reason))
+        compose.onNodeWithText(reason).assertIsDisplayed()
     }
 
     @Test fun missingDetailReturnsToSchedule() {

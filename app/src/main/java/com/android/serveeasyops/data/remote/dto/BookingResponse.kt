@@ -23,6 +23,7 @@ data class BookingResponse(
 data class StatusChangeRequest(
     @SerializedName("status") val status: String,
     @SerializedName("expected_revision") val expectedRevision: Long,
+    @SerializedName("mutation_id") val mutationId: String? = null,
 )
 
 data class BookingHistoryResponse(

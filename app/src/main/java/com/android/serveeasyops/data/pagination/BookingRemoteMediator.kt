@@ -10,6 +10,7 @@ import com.android.serveeasyops.data.local.booking.BookingDatabase
 import com.android.serveeasyops.data.local.booking.BookingEntity
 import com.android.serveeasyops.data.local.booking.BookingPageKey
 import com.android.serveeasyops.data.local.booking.BookingQueryEntry
+import com.android.serveeasyops.data.local.booking.mergeSummaries
 import com.android.serveeasyops.data.local.booking.toEntity
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.dto.toSummary
@@ -58,10 +59,13 @@ internal class BookingRemoteMediator(
             if (nextPage != null && nextPage <= page) {
                 throw ProtocolException("Next booking page must advance")
             }
-            val bookings = requireNotNull(body.items).map { requireNotNull(it).toSummary().toEntity() }
+            val bookings = requireNotNull(body.items).map {
+                val item = requireNotNull(it)
+                item.toSummary().toEntity(item.revision)
+            }
             database.withTransaction {
                 if (loadType == LoadType.REFRESH) dao.clearQueryEntries(query.key)
-                dao.upsertBookings(bookings)
+                dao.mergeSummaries(bookings)
                 dao.upsertPageKey(BookingPageKey(query.key, nextPage))
                 dao.upsertQueryEntries(bookings.map { BookingQueryEntry(query.key, it.id) })
             }

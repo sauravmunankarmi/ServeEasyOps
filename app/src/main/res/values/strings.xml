@@ -61,6 +61,8 @@
     <string name="detail_load_error">Couldn’t load booking details</string>
     <string name="update_error">Couldn’t update this booking</string>
     <string name="stale_booking">This booking has changed. Review its latest status.</string>
+    <string name="waiting_to_sync">Waiting to sync</string>
+    <string name="confirmation_cancelled_remotely">Your confirmation couldn\'t sync. The customer cancelled this visit.</string>
     <string name="clear_dates">Clear date range</string>
     <string name="brand_wordmark">ServeEasy\nOps</string>
 </resources>

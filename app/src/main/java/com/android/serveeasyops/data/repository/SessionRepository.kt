@@ -8,6 +8,7 @@ import com.android.serveeasyops.domain.model.SessionRole
 import com.android.serveeasyops.domain.model.SessionState
 import com.google.gson.JsonParseException
 import java.io.IOException
+import java.security.MessageDigest
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -60,7 +61,10 @@ class DefaultSessionRepository @Inject constructor(
         if (seconds <= 0 || seconds > (Long.MAX_VALUE - now) / 1000) return SignInResult.SERVER_ERROR
         return withContext(Dispatchers.IO) {
             try {
-                sessions.save(StoredSession(token, now + seconds * 1000, role))
+                val scope = MessageDigest.getInstance("SHA-256")
+                    .digest(email.trim().lowercase().encodeToByteArray())
+                    .joinToString("") { "%02x".format(it) }
+                sessions.save(StoredSession(token, now + seconds * 1000, role, scope))
                 SignInResult.SUCCESS
             } catch (_: Exception) {
                 SignInResult.STORAGE_ERROR

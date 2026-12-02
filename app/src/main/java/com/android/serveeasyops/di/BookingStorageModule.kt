@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.android.serveeasyops.BuildConfig
+import com.android.serveeasyops.data.local.booking.BOOKING_MIGRATION_1_2
 import com.android.serveeasyops.data.local.booking.BookingDatabase
 import dagger.Module
 import dagger.Provides
@@ -25,7 +26,7 @@ object BookingStorageModule {
             context,
             BookingDatabase::class.java,
             if (BuildConfig.USE_PITCH_BOOKINGS) "bookings-pitch.db" else "bookings.db",
-        ).build()
+        ).addMigrations(BOOKING_MIGRATION_1_2).build()
 
     @Provides
     @Singleton

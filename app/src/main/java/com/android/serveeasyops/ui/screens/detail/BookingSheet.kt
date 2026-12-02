@@ -23,7 +23,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.serveeasyops.R
-import com.android.serveeasyops.domain.model.Booking
+import com.android.serveeasyops.data.repository.BookingDetail
+import com.android.serveeasyops.data.repository.SyncIssue
 import com.android.serveeasyops.domain.model.BookingStatus
 import com.android.serveeasyops.ui.screens.schedule.Recovery
 import com.android.serveeasyops.ui.screens.schedule.StatusBadge
@@ -33,19 +34,20 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun BookingDetailRoute(id: String, zone: ZoneId, viewModel: BookingDetailViewModel, onClose: () -> Unit) = key(id) {
-    val booking by remember(id) { viewModel.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
+    val detail by remember(id) { viewModel.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
     val request by viewModel.request.collectAsStateWithLifecycle()
     LaunchedEffect(id) { viewModel.load(id) }
-    BookingSheet(booking, request.takeIf { it.id == id } ?: DetailRequest(id), zone, onClose,
+    BookingSheet(detail, request.takeIf { it.id == id } ?: DetailRequest(id), zone, onClose,
         onRetry = { viewModel.load(id) }, onChange = { viewModel.change(id, it) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookingSheet(
-    booking: Booking?, request: DetailRequest, zone: ZoneId, onClose: () -> Unit,
+    detail: BookingDetail?, request: DetailRequest, zone: ZoneId, onClose: () -> Unit,
     onRetry: () -> Unit, onChange: (BookingStatus) -> Unit,
 ) {
+    val booking = detail?.booking
     ModalBottomSheet(
         onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -66,14 +68,26 @@ internal fun BookingSheet(
             }
             when {
                 request.missing -> Recovery(R.string.booking_unavailable, R.string.back_schedule, onClose)
-                booking != null -> {
+                detail != null && booking != null -> {
                     LaunchedEffect(booking.status) {
                         if (booking.status == pendingFocus) {
                             focus.requestFocus()
                             pendingFocus = null
                         }
                     }
-                    BookingContent(booking, request, zone, onRetry) {
+                    val issue = when (detail.issue) {
+                        SyncIssue.CUSTOMER_CANCELLED_CONFIRMATION -> R.string.confirmation_cancelled_remotely
+                        SyncIssue.CONFLICT -> R.string.stale_booking
+                        SyncIssue.REJECTED -> R.string.update_error
+                        null -> null
+                    }
+                    if (issue != null) {
+                        Text(
+                            stringResource(issue), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    BookingContent(detail, request, zone, onRetry) {
                         pendingFocus = it
                         onChange(it)
                     }
@@ -86,7 +100,8 @@ internal fun BookingSheet(
 }
 
 @Composable
-private fun BookingContent(booking: Booking, request: DetailRequest, zone: ZoneId, onRetry: () -> Unit, onChange: (BookingStatus) -> Unit) {
+private fun BookingContent(detail: BookingDetail, request: DetailRequest, zone: ZoneId, onRetry: () -> Unit, onChange: (BookingStatus) -> Unit) {
+    val booking = detail.booking
     val locale = LocalConfiguration.current.locales[0]
     val visitFormat = remember(locale, zone) { DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm", locale).withZone(zone) }
     val historyFormat = remember(locale, zone) { DateTimeFormatter.ofPattern("d MMM, HH:mm", locale).withZone(zone) }
@@ -111,10 +126,16 @@ private fun BookingContent(booking: Booking, request: DetailRequest, zone: ZoneI
                 TextButton(onClick = onRetry, enabled = !request.busy) { Text(stringResource(R.string.retry)) }
             }
         }
-        BookingActions(booking.status, !request.busy && request.status == booking.status, onChange)
+        if (detail.waitingToSync) {
+            Text(
+                stringResource(R.string.waiting_to_sync),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        BookingActions(booking.status, !request.busy && detail.canQueue, onChange)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.history), style = MaterialTheme.typography.titleLarge)
-            // The Room relation supplies ascending timestamp and event ID.
+            // The newest server or queued event appears first.
             booking.history.asReversed().forEach { event ->
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                     StatusBadge(event.status)

@@ -7,6 +7,7 @@ import com.android.serveeasyops.data.repository.SessionRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -15,4 +16,5 @@ interface MockTestEntryPoint {
     fun apiService(): ApiService
     fun sessionRepository(): SessionRepository
     fun sessionManager(): SessionManager
+    fun okHttpClient(): OkHttpClient
 }

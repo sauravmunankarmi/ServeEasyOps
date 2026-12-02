@@ -12,6 +12,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionAuthInterceptorTest {
@@ -60,6 +61,30 @@ class SessionAuthInterceptorTest {
         sessions.restore()
         assertEquals(SessionState.SignedOut(expired = true), sessions.state.value)
         assertNull(storage.stored)
+    }
+
+    @Test
+    fun queuedRequestCannotUseCredentialsFromAReplacementSession() {
+        val sessions = SessionManager(MemoryStorage())
+        val original = session("original")
+        sessions.save(original)
+        val queuedRequest = protectedRequest().newBuilder()
+            .tag(StoredSession::class.java, original)
+            .build()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(SessionAuthInterceptor(sessions))
+            .addInterceptor { error("Queued request reached the network with a replacement session") }
+            .build()
+
+        val replacement = session("replacement")
+        sessions.save(replacement)
+        try {
+            val failure = runCatching { client.newCall(queuedRequest).execute().close() }.exceptionOrNull()
+            assertTrue(failure is SessionChangedException)
+            assertEquals(replacement, sessions.currentSession())
+        } finally {
+            sessions.signOut()
+        }
     }
 
     private fun session(token: String) =

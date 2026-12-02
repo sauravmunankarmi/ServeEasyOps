@@ -19,6 +19,7 @@ data class BookingHistoryEntity(
     val id: String,
     val status: String,
     val timestamp: Long,
+    val accountScope: String? = null,
 )
 
 fun BookingHistoryEntry.toEntity(bookingId: String) =

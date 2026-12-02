@@ -47,6 +47,7 @@ android {
     }
 
     sourceSets.getByName("test").resources.directories.add("src/mock/assets")
+    sourceSets.getByName("androidTest").assets.directories.add("schemas")
 
     buildTypes {
         release {
@@ -76,6 +77,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.paging)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.datastore.preferences)

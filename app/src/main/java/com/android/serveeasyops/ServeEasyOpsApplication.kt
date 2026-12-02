@@ -1,7 +1,32 @@
 package com.android.serveeasyops
 
 import android.app.Application
+import com.android.serveeasyops.data.local.SessionManager
+import com.android.serveeasyops.data.repository.BookingRepository
+import com.android.serveeasyops.data.sync.BookingSyncScheduler
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
-class ServeEasyOpsApplication : Application()
+class ServeEasyOpsApplication : Application() {
+    @Inject lateinit var sessions: SessionManager
+    @Inject lateinit var bookings: BookingRepository
+    @Inject lateinit var bookingSync: BookingSyncScheduler
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            sessions.restore()
+            sessions.activeSession.collect { session ->
+                val account = session?.accountScope
+                if (account != null && bookings.hasPendingStatusChanges(account)) bookingSync.schedule(account)
+            }
+        }
+    }
+}

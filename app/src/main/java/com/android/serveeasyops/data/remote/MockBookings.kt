@@ -41,7 +41,28 @@ internal class MockBookings(
     fun detail(id: String): JsonObject? = ordered.firstOrNull { it.id == id }?.json?.deepCopy()
 
     @Synchronized
-    fun changeStatus(id: String, target: BookingStatus, expectedRevision: Long): Pair<Int, JsonObject?> {
+    fun cancelAsCustomer(id: String): Boolean {
+        val revision = detail(id)?.get("revision")?.asLong ?: return false
+        return changeStatus(id, BookingStatus.CANCELLED, revision).first == 200
+    }
+
+    @Synchronized
+    fun changeStatus(
+        id: String,
+        target: BookingStatus,
+        expectedRevision: Long,
+        account: String? = null,
+        mutationId: String? = null,
+    ): Pair<Int, JsonObject?> {
+        val replayKey = if (account != null && mutationId != null) "mutation:$account:$mutationId" else null
+        val saved = replayKey?.let { changes.getString(it, null) }
+        if (saved != null) {
+            val replay = JsonParser.parseString(saved).asJsonObject
+            return if (replay["id"].asString == id && replay["status"].asString == target.toWireValue() &&
+                replay["revision"].asLong - 1 == expectedRevision
+            ) 200 to replay else 409 to null
+        }
+
         val record = ordered.firstOrNull { it.id == id } ?: return 404 to null
         val revision = record.json["revision"].asLong
         val current = BookingStatus.fromWireValue(record.json["status"].asString)
@@ -56,7 +77,10 @@ internal class MockBookings(
                 addProperty("timestamp", clock.instant().toString())
             })
         }
-        if (!changes.edit().putString(id, updated.toString()).commit()) return 500 to null
+        val json = updated.toString()
+        val edit = changes.edit().putString(id, json)
+        if (replayKey != null) edit.putString(replayKey, json)
+        if (!edit.commit()) return 500 to null
         record.json = updated
         return 200 to updated.deepCopy()
     }

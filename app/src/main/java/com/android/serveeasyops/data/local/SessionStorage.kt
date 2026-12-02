@@ -16,7 +16,12 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import org.json.JSONObject
 
-class StoredSession(val token: String, val expiresAtMillis: Long, val role: SessionRole)
+class StoredSession(
+    val token: String,
+    val expiresAtMillis: Long,
+    val role: SessionRole,
+    val accountScope: String? = null,
+)
 
 interface SessionStorage {
     fun read(): StoredSession?
@@ -41,10 +46,15 @@ class KeystoreSessionStorage @Inject constructor(
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, IV_BYTES))
         }
         val json = JSONObject(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString())
+        if (!json.has("accountScope")) {
+            clear()
+            return null
+        }
         return StoredSession(
             json.getString("token"),
             json.getLong("expiresAtMillis"),
             SessionRole.valueOf(json.getString("role")),
+            json.getString("accountScope"),
         )
     }
 
@@ -53,6 +63,7 @@ class KeystoreSessionStorage @Inject constructor(
             .put("token", session.token)
             .put("expiresAtMillis", session.expiresAtMillis)
             .put("role", session.role.name)
+            .put("accountScope", session.accountScope)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.ENCRYPT_MODE, existingKey() ?: createKey())
         }

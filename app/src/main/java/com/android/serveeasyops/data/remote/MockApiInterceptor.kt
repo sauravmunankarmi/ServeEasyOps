@@ -1,6 +1,8 @@
 package com.android.serveeasyops.data.remote
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.util.Log
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.validation.isValidWorkEmail
 import java.time.Clock
@@ -8,6 +10,7 @@ import com.android.serveeasyops.domain.model.BookingStatus
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
+import java.io.IOException
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
@@ -16,12 +19,20 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 
-class MockApiInterceptor internal constructor(context: Context, private val bookings: MockBookings) : Interceptor {
-    constructor(context: Context, clock: Clock) : this(context, MockBookings(
-        context.assets, BuildConfig.USE_PITCH_BOOKINGS,
-        context.getSharedPreferences(if (BuildConfig.USE_PITCH_BOOKINGS) "pitch_server" else "contract_server", Context.MODE_PRIVATE),
-        clock,
-    ))
+class MockApiInterceptor internal constructor(
+    context: Context,
+    private val bookings: MockBookings,
+    internal val controls: MockNetworkControls = MockNetworkControls(),
+) : Interceptor {
+    constructor(context: Context, clock: Clock) : this(
+        context,
+        MockBookings(
+            context.assets, BuildConfig.USE_PITCH_BOOKINGS,
+            context.getSharedPreferences(if (BuildConfig.USE_PITCH_BOOKINGS) "pitch_server" else "contract_server", Context.MODE_PRIVATE),
+            clock,
+        ),
+        MockNetworkControls { context.getSystemService(ConnectivityManager::class.java).activeNetwork != null },
+    )
     private val accounts by lazy {
         context.assets.open("mock-accounts.json").bufferedReader().use { reader ->
             JsonParser.parseReader(reader).asJsonArray.map { entry ->
@@ -38,6 +49,7 @@ class MockApiInterceptor internal constructor(context: Context, private val book
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        if (controls.shouldReturn500(request)) return errorResponse(request, 500, "mock_server_error")
         val segments = request.url.pathSegments
         val bookingRoute = request.method == "GET" && segments.take(2) == listOf("admin", "bookings")
         return when {
@@ -54,7 +66,7 @@ class MockApiInterceptor internal constructor(context: Context, private val book
             }
             request.method == "PATCH" && segments.size == 4 &&
                 segments.take(2) == listOf("admin", "bookings") && segments.last() == "status" ->
-                authorized(request) { changeStatus(request, segments[2]) }
+                authorized(request) { account -> changeStatus(request, segments[2], account.email) }
             else -> errorResponse(request, 404, "route_not_found")
         }
     }
@@ -69,13 +81,22 @@ class MockApiInterceptor internal constructor(context: Context, private val book
         }
     }
 
-    private fun changeStatus(request: Request, id: String): Response {
-        val json = readJson(request)
-        val target = BookingStatus.entries.find { it.toWireValue() == json?.string("status") }
-        val revision = json?.get("expected_revision")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+    internal fun cancelAsCustomer(id: String): Boolean = bookings.cancelAsCustomer(id)
+
+    private fun changeStatus(request: Request, id: String, account: String): Response {
+        val json = readJson(request) ?: return errorResponse(request, 400, "invalid_status_change")
+        val target = BookingStatus.entries.find { it.toWireValue() == json.string("status") }
+        val revision = json.get("expected_revision")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
             ?.asString?.toLongOrNull()
-        if (target == null || revision == null) return errorResponse(request, 400, "invalid_status_change")
-        val (code, updated) = bookings.changeStatus(id, target, revision)
+        val mutationId = json.string("mutation_id")
+        if (target == null || revision == null ||
+            (json.has("mutation_id") && (mutationId == null || !MUTATION_ID.matches(mutationId)))
+        ) return errorResponse(request, 400, "invalid_status_change")
+        if (BuildConfig.DEBUG) {
+            Log.d("MockBookingSync", "PATCH booking=$id target=${target.toWireValue()} revision=$revision mutation=$mutationId")
+        }
+        val (code, updated) = bookings.changeStatus(id, target, revision, account, mutationId)
+        if (code == 200 && controls.shouldLoseReply(id)) throw IOException("Mock reply lost after commit")
         return when (code) {
             200 -> response(request, 200, updated.toString())
             404 -> errorResponse(request, 404, "booking_not_found")
@@ -105,12 +126,11 @@ class MockApiInterceptor internal constructor(context: Context, private val book
         return response(request, 200, body.toString())
     }
 
-    private inline fun authorized(request: Request, action: () -> Response): Response {
+    private inline fun authorized(request: Request, action: (MockAccount) -> Response): Response {
         val authorization = request.header("Authorization")
-        if (accounts.none { it.token != null && authorization == "Bearer ${it.token}" }) {
-            return errorResponse(request, 401, "invalid_session")
-        }
-        return action()
+        val account = accounts.firstOrNull { it.token != null && authorization == "Bearer ${it.token}" }
+            ?: return errorResponse(request, 401, "invalid_session")
+        return action(account)
     }
 
     private fun errorResponse(request: Request, status: Int, error: String): Response =
@@ -142,4 +162,8 @@ class MockApiInterceptor internal constructor(context: Context, private val book
         val role: String,
         val token: String?,
     )
+
+    private companion object {
+        val MUTATION_ID = Regex("[A-Za-z0-9_-]{1,128}")
+    }
 }

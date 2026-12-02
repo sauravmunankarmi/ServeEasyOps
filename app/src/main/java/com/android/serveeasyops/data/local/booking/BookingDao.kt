@@ -13,6 +13,19 @@ private const val DAY_BOOKING_MEMBERSHIP = """
             WHERE entry.filterKey = :filterKey AND entry.bookingId = b.id))
 """
 
+private const val PROJECT_STATUS = """
+    WITH projected AS (
+        SELECT b.id, b.customer, b.customerSearch, b.service, b.slot, b.address,
+            b.latitude, b.longitude, b.notes, b.revision,
+            COALESCE(
+                (SELECT target FROM booking_outbox WHERE bookingId = b.id AND accountScope = :accountScope
+                    ORDER BY sequence DESC LIMIT 1),
+                b.status
+            ) AS status
+        FROM bookings AS b
+    )
+"""
+
 @Dao
 interface BookingDao {
     @Upsert
@@ -32,34 +45,55 @@ interface BookingDao {
     @Query("SELECT * FROM bookings WHERE id = :id")
     fun observeBooking(id: String): Flow<BookingWithHistory?>
 
-    @Query("""
-        SELECT status, COUNT(*) AS count FROM bookings AS b
+    @Transaction
+    @Query("SELECT * FROM bookings WHERE id = :id")
+    fun observeSyncDetail(id: String): Flow<BookingSyncDetailRow?>
+
+    @Query("SELECT * FROM bookings WHERE id = :id")
+    suspend fun booking(id: String): BookingEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM booking_outbox WHERE bookingId = :id)")
+    suspend fun hasPending(id: String): Boolean
+
+    @Query("DELETE FROM booking_history WHERE bookingId = :id AND accountScope IS NULL")
+    suspend fun deleteServerHistory(id: String)
+
+    @Query("DELETE FROM booking_history WHERE bookingId = :id AND id = :eventId")
+    suspend fun deleteHistoryEvent(id: String, eventId: String)
+
+    @Query(PROJECT_STATUS + """
+        SELECT status, COUNT(*) AS count FROM projected AS b
         WHERE slot >= :startInclusive AND slot < :endExclusive
             AND """ + DAY_BOOKING_MEMBERSHIP + """
         GROUP BY status
     """)
     fun observeStatusCounts(
-        startInclusive: Long, endExclusive: Long, filterKey: String? = null,
+        startInclusive: Long, endExclusive: Long, filterKey: String? = null, accountScope: String? = null,
     ): Flow<List<BookingStatusCount>>
 
     // A left join returns the completion marker even when the day has no bookings.
-    @Query("""
+    @Query(PROJECT_STATUS + """
         SELECT b.*, snapshot.complete
         FROM (SELECT EXISTS (SELECT 1 FROM booking_page_keys WHERE filterKey = :filterKey) AS complete) AS snapshot
-        LEFT JOIN bookings AS b ON b.slot >= :startInclusive AND b.slot < :endExclusive
+        LEFT JOIN projected AS b ON b.slot >= :startInclusive AND b.slot < :endExclusive
             AND """ + DAY_BOOKING_MEMBERSHIP + """
         ORDER BY b.slot, b.id
     """)
-    fun observeDay(startInclusive: Long, endExclusive: Long, filterKey: String): Flow<List<DayBookingRow>>
+    fun observeDay(
+        startInclusive: Long, endExclusive: Long, filterKey: String, accountScope: String? = null,
+    ): Flow<List<DayBookingRow>>
 
-    @Query("""
-        SELECT * FROM bookings AS b
+    @Query(PROJECT_STATUS + """
+        SELECT * FROM projected AS b
         WHERE (:status IS NULL OR b.status = :status)
             AND (:fromInclusive IS NULL OR b.slot >= :fromInclusive)
             AND (:toExclusive IS NULL OR b.slot < :toExclusive)
             AND instr(b.customerSearch, :customerQuery) > 0
             AND (
                 NOT EXISTS (SELECT 1 FROM booking_page_keys WHERE filterKey = :filterKey)
+                OR (:status IS NOT NULL AND EXISTS (
+                    SELECT 1 FROM booking_outbox WHERE bookingId = b.id AND accountScope = :accountScope
+                ))
                 OR EXISTS (
                     SELECT 1 FROM booking_query_entries AS entry
                     WHERE entry.filterKey = :filterKey AND entry.bookingId = b.id
@@ -73,6 +107,7 @@ interface BookingDao {
         fromInclusive: Long?,
         toExclusive: Long?,
         customerQuery: String,
+        accountScope: String? = null,
     ): PagingSource<Int, BookingEntity>
 
     @Query("SELECT * FROM booking_page_keys WHERE filterKey = :filterKey")
@@ -86,4 +121,16 @@ interface BookingDao {
 
     @Query("DELETE FROM booking_query_entries WHERE filterKey = :filterKey")
     suspend fun clearQueryEntries(filterKey: String)
+}
+
+// While there is a pending command, only sync can advance the acknowledged snapshot.
+internal suspend fun BookingDao.mergeSummaries(bookings: List<BookingEntity>) {
+    upsertBookings(bookings.filter { booking ->
+        !hasPending(booking.id) && acceptsSnapshot(booking)
+    })
+}
+
+internal suspend fun BookingDao.acceptsSnapshot(incoming: BookingEntity): Boolean {
+    val savedRevision = booking(incoming.id)?.revision ?: return true
+    return incoming.revision != null && incoming.revision >= savedRevision
 }

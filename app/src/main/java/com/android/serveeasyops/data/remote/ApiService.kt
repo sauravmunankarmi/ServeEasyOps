@@ -1,5 +1,6 @@
 package com.android.serveeasyops.data.remote
 
+import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.remote.dto.BookingResponse
 import com.android.serveeasyops.data.remote.dto.BookingPageResponse
 import com.android.serveeasyops.data.remote.dto.LoginRequest
@@ -33,11 +34,13 @@ interface ApiService {
         @Path("id") id: String,
         @Body request: StatusChangeRequest,
         @Tag requiresSession: RequiresSession = RequiresSession,
+        @Tag expectedSession: StoredSession? = null,
     ): Response<BookingResponse>
 
     @GET("admin/bookings/{id}")
     suspend fun getBooking(
         @Path("id") id: String,
         @Tag requiresSession: RequiresSession = RequiresSession,
+        @Tag expectedSession: StoredSession? = null,
     ): Response<BookingResponse>
 }

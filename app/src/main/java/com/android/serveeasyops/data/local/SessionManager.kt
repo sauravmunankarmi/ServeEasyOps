@@ -17,7 +17,8 @@ class SessionManager @Inject constructor(private val storage: SessionStorage) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Restoring)
     val state = mutableState.asStateFlow()
-    private var current: StoredSession? = null
+    private val mutableSession = MutableStateFlow<StoredSession?>(null)
+    internal val activeSession = mutableSession.asStateFlow()
     private var expiryJob: Job? = null
 
     @Synchronized
@@ -45,7 +46,7 @@ class SessionManager @Inject constructor(private val storage: SessionStorage) {
     @Synchronized
     fun currentSession(): StoredSession? {
         restore()
-        val session = current ?: return null
+        val session = activeSession.value ?: return null
         if (session.expiresAtMillis > System.currentTimeMillis()) return session
         expire(session)
         return null
@@ -53,7 +54,7 @@ class SessionManager @Inject constructor(private val storage: SessionStorage) {
 
     @Synchronized
     fun expire(session: StoredSession) {
-        if (current === session) clear(expired = true)
+        if (activeSession.value === session) clear(expired = true)
     }
 
     @Synchronized
@@ -61,7 +62,7 @@ class SessionManager @Inject constructor(private val storage: SessionStorage) {
 
     private fun activate(session: StoredSession) {
         expiryJob?.cancel()
-        current = session
+        mutableSession.value = session
         mutableState.value = SessionState.SignedIn(session.role)
         expiryJob = scope.launch {
             while (true) {
@@ -75,7 +76,7 @@ class SessionManager @Inject constructor(private val storage: SessionStorage) {
 
     private fun clear(expired: Boolean) {
         expiryJob?.cancel()
-        current = null
+        mutableSession.value = null
         storage.clear()
         mutableState.value = SessionState.SignedOut(expired)
     }
