@@ -27,7 +27,8 @@ internal class MockBookings(
         val extra = assets.open(filename).bufferedReader().use {
             JsonParser.parseReader(it).asJsonArray.map { item -> item.asJsonObject }
         }
-        (first + extra)
+        val live = changes.getString("pitch-sana", null)?.let { JsonParser.parseString(it).asJsonObject }
+        (first + extra + listOfNotNull(live))
             .map { seed ->
                 val id = seed["id"].asString
                 val saved = changes.getString(id, null)?.let { JsonParser.parseString(it).asJsonObject }
@@ -35,15 +36,34 @@ internal class MockBookings(
                 BookingFixture(json, Instant.parse(json["slot"].asString), id)
             }
             .sortedWith(compareBy({ it.slot }, { it.id }))
+            .toMutableList()
     }
 
     @Synchronized
     fun detail(id: String): JsonObject? = ordered.firstOrNull { it.id == id }?.json?.deepCopy()
 
     @Synchronized
+    fun createSana(): JsonObject? {
+        detail("pitch-sana")?.let { return it.takeIf { row -> row["revision"].asLong == 1L } }
+        val json = assets.open("booking-live-sana.json").bufferedReader().use {
+            JsonParser.parseReader(it).asJsonObject
+        }
+        val id = json["id"].asString
+        if (!changes.edit().putString(id, json.toString()).commit()) return null
+        ordered.add(BookingFixture(json, Instant.parse(json["slot"].asString), id))
+        ordered.sortWith(compareBy({ it.slot }, { it.id }))
+        return json.deepCopy()
+    }
+
+    @Synchronized
+    fun changeFromServer(id: String, target: BookingStatus): JsonObject? {
+        val revision = detail(id)?.get("revision")?.asLong ?: return null
+        return changeStatus(id, target, revision).second
+    }
+
+    @Synchronized
     fun cancelAsCustomer(id: String): Boolean {
-        val revision = detail(id)?.get("revision")?.asLong ?: return false
-        return changeStatus(id, BookingStatus.CANCELLED, revision).first == 200
+        return changeFromServer(id, BookingStatus.CANCELLED) != null
     }
 
     @Synchronized

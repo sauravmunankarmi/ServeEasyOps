@@ -21,7 +21,7 @@ import okio.Buffer
 
 class MockApiInterceptor internal constructor(
     context: Context,
-    private val bookings: MockBookings,
+    internal val bookings: MockBookings,
     internal val controls: MockNetworkControls = MockNetworkControls(),
 ) : Interceptor {
     constructor(context: Context, clock: Clock) : this(

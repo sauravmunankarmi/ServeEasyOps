@@ -2,6 +2,7 @@ package com.android.serveeasyops
 
 import android.app.Application
 import com.android.serveeasyops.data.local.SessionManager
+import com.android.serveeasyops.data.remote.BookingLiveConnection
 import com.android.serveeasyops.data.repository.BookingRepository
 import com.android.serveeasyops.data.sync.BookingSyncScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -16,11 +17,13 @@ class ServeEasyOpsApplication : Application() {
     @Inject lateinit var sessions: SessionManager
     @Inject lateinit var bookings: BookingRepository
     @Inject lateinit var bookingSync: BookingSyncScheduler
+    @Inject lateinit var bookingLive: BookingLiveConnection
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
+        scope.launch { bookingLive.followSession() }
         scope.launch {
             sessions.restore()
             sessions.activeSession.collect { session ->

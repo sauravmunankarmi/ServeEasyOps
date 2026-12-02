@@ -20,6 +20,7 @@ import com.android.serveeasyops.data.pagination.BookingPageQuery
 import com.android.serveeasyops.data.pagination.BookingRemoteMediator
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.RequiresSession
+import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.remote.dto.BookingPageResponse
 import com.android.serveeasyops.di.MockTestEntryPoint
 import com.android.serveeasyops.domain.model.Booking
@@ -95,9 +96,10 @@ class BookingRepositoryTest {
                 to: String?,
                 customerQuery: String?,
                 requiresSession: RequiresSession,
+                expectedSession: StoredSession?,
             ): Response<BookingPageResponse> {
                 if (offline) throw IOException("Test network unavailable")
-                return remote.getBookings(page, status, from, to, customerQuery, requiresSession)
+                return remote.getBookings(page, status, from, to, customerQuery, requiresSession, expectedSession)
             }
         }
         val repository = BookingRepository(api, database, preferences)

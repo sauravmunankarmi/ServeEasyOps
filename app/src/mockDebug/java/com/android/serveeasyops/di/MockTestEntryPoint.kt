@@ -2,6 +2,7 @@ package com.android.serveeasyops.di
 
 import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.remote.ApiService
+import com.android.serveeasyops.data.remote.MockBookingSocketEndpoint
 import com.android.serveeasyops.data.repository.BookingRepository
 import com.android.serveeasyops.data.repository.SessionRepository
 import dagger.hilt.EntryPoint
@@ -17,4 +18,5 @@ interface MockTestEntryPoint {
     fun sessionRepository(): SessionRepository
     fun sessionManager(): SessionManager
     fun okHttpClient(): OkHttpClient
+    fun mockBookingSocket(): MockBookingSocketEndpoint
 }

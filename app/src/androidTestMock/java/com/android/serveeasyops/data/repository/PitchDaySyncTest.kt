@@ -9,6 +9,7 @@ import com.android.serveeasyops.data.local.BookingPreferences
 import com.android.serveeasyops.data.local.booking.BookingDatabase
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.RequiresSession
+import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.remote.dto.BookingPageResponse
 import com.android.serveeasyops.di.MockTestEntryPoint
 import com.android.serveeasyops.di.pitchClock
@@ -56,6 +57,7 @@ class PitchDaySyncTest {
             override suspend fun getBookings(
                 page: Int, status: String?, from: String?, to: String?, customerQuery: String?,
                 requiresSession: RequiresSession,
+                expectedSession: StoredSession?,
             ): Response<BookingPageResponse> {
                 pages += page
                 if (page == 2) {
@@ -63,7 +65,7 @@ class PitchDaySyncTest {
                     assertFalse(partial.complete)
                     assertTrue(partial.visits.isEmpty())
                 }
-                return remote.getBookings(page, status, from, to, customerQuery, requiresSession)
+                return remote.getBookings(page, status, from, to, customerQuery, requiresSession, expectedSession)
             }
         }
         val expected = listOf("pitch-nisha", "pitch-mira", "pitch-asha", "pitch-rohan")
@@ -85,6 +87,7 @@ class PitchDaySyncTest {
                     override suspend fun getBookings(
                         page: Int, status: String?, from: String?, to: String?, customerQuery: String?,
                         requiresSession: RequiresSession,
+                        expectedSession: StoredSession?,
                     ): Response<BookingPageResponse> = throw IOException("Offline")
                 }
                 val reopened = BookingRepository(offlineApi, database, preferences)

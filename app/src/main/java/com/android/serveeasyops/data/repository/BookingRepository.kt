@@ -8,6 +8,7 @@ import androidx.paging.map
 import androidx.room.withTransaction
 import com.android.serveeasyops.data.local.BookingPreferences
 import com.android.serveeasyops.data.local.SessionManager
+import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.local.booking.BookingDatabase
 import com.android.serveeasyops.data.local.booking.BookingEntity
 import com.android.serveeasyops.data.local.booking.BookingPageKey
@@ -20,6 +21,9 @@ import com.android.serveeasyops.data.pagination.BookingPageQuery
 import com.android.serveeasyops.data.pagination.BookingRemoteMediator
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.dto.BookingResponse
+import com.android.serveeasyops.data.remote.dto.RemoteBookingSnapshot
+import com.android.serveeasyops.data.remote.dto.decodeLiveBooking
+import com.android.serveeasyops.data.remote.dto.liveSnapshot
 import com.android.serveeasyops.data.remote.dto.toDomain
 import com.android.serveeasyops.data.remote.dto.toSummary
 import com.android.serveeasyops.data.sync.BookingSyncScheduler
@@ -53,9 +57,9 @@ class BookingRepository internal constructor(
     private val database: BookingDatabase,
     private val preferences: BookingPreferences,
     private val sessions: SessionManager? = null,
-    clock: Clock = Clock.systemUTC(),
+    private val clock: Clock = Clock.systemUTC(),
     private val scheduleSync: (String) -> Unit = {},
-) {
+) : TodayScheduleSource {
     @Inject
     constructor(
         api: ApiService,
@@ -73,7 +77,7 @@ class BookingRepository internal constructor(
     private val pageSync = Mutex()
     private val statusChanges = MutableStateFlow(0L)
 
-    val lastSuccessfulRefresh = preferences.lastSuccessfulRefresh
+    override val lastSuccessfulRefresh = preferences.lastSuccessfulRefresh
 
     fun observeBooking(id: String): Flow<Booking?> =
         observeDetail(id).map { it?.booking }
@@ -99,7 +103,7 @@ class BookingRepository internal constructor(
         }
     }
 
-    fun observeDayCounts(date: LocalDate, zone: ZoneId): Flow<Map<BookingStatus, Int>> {
+    override fun observeDayCounts(date: LocalDate, zone: ZoneId): Flow<Map<BookingStatus, Int>> {
         val day = DayWindow(date, zone)
         return accountScope.flatMapLatest { account ->
             dao.observeStatusCounts(day.start.toEpochMilli(), day.end.toEpochMilli(), day.key, account)
@@ -107,7 +111,7 @@ class BookingRepository internal constructor(
         }
     }
 
-    fun observeDaySchedule(date: LocalDate, zone: ZoneId): Flow<DaySchedule> {
+    override fun observeDaySchedule(date: LocalDate, zone: ZoneId): Flow<DaySchedule> {
         val day = DayWindow(date, zone)
         return accountScope.flatMapLatest { account ->
             dao.observeDay(day.start.toEpochMilli(), day.end.toEpochMilli(), day.key, account).map { rows ->
@@ -119,7 +123,7 @@ class BookingRepository internal constructor(
         }
     }
 
-    suspend fun refreshDay(date: LocalDate, zone: ZoneId) = pageSync.withLock {
+    override suspend fun refreshDay(date: LocalDate, zone: ZoneId) = pageSync.withLock {
         val day = DayWindow(date, zone)
         val bookings = linkedMapOf<String, BookingEntity>()
         var page: Int? = 1
@@ -166,6 +170,73 @@ class BookingRepository internal constructor(
         response
     }
 
+    internal suspend fun applyLiveEvent(payload: String, session: StoredSession? = null): Boolean {
+        val snapshot = decodeLiveBooking(payload) ?: return false
+        return pageSync.withLock {
+            if (session != null && sessions?.activeSession?.value !== session) return@withLock false
+            database.withTransaction {
+                mergeRemoteSnapshot(snapshot, dao.loadedFilterKeys())
+            }
+        }
+    }
+
+    internal suspend fun catchUpLiveBookings(session: StoredSession) {
+        val manager = sessions ?: return
+        if (manager.activeSession.value !== session) return
+        val ids = linkedSetOf<String>()
+        var page: Int? = 1
+        while (page != null) {
+            val result = api.getBookings(page, expectedSession = session).bodyOrThrow()
+            requireNotNull(result.items).forEach { row -> ids.add(requireNotNull(row?.id)) }
+            require(result.nextPage == null || result.nextPage > page)
+            page = result.nextPage
+        }
+        // List rows omit history. Fetch detail before committing the catch-up snapshot.
+        val snapshots = ids.map { id ->
+            api.getBooking(id, expectedSession = session).bodyOrThrow().liveSnapshot(id)
+        }
+        val day = DayWindow(LocalDate.now(clock), clock.zone)
+        pageSync.withLock {
+            if (manager.activeSession.value !== session) return@withLock
+            database.withTransaction {
+                if (manager.activeSession.value !== session) return@withTransaction
+                if (dao.pageKey(day.key) == null) dao.upsertPageKey(BookingPageKey(day.key, nextPage = null))
+                val keys = dao.loadedFilterKeys()
+                snapshots.forEach { mergeRemoteSnapshot(it, keys, repairingCache = true) }
+            }
+            if (manager.activeSession.value === session) preferences.recordSuccessfulRefresh(Instant.now())
+        }
+    }
+
+    // Used for socket delivery and reconnect. Push can call the same merge via applyLiveEvent.
+    private suspend fun mergeRemoteSnapshot(
+        snapshot: RemoteBookingSnapshot, keys: List<String>, repairingCache: Boolean = false,
+    ): Boolean {
+        val incoming = snapshot.booking.toEntity(snapshot.revision)
+        val saved = dao.booking(incoming.id)
+        val savedRevision = saved?.revision
+        if (!repairingCache && savedRevision != null && snapshot.revision <= savedRevision) return false
+        val newer = savedRevision == null || snapshot.revision > savedRevision
+        if (newer) dao.upsertBookings(listOf(incoming))
+
+        if (newer || (savedRevision == snapshot.revision && saved.status == incoming.status)) {
+            val recorded = dao.serverHistoryIds(incoming.id).toHashSet()
+            val history = snapshot.booking.history.filterNot { it.id in recorded }.map { it.toEntity(incoming.id) }
+            if (history.isNotEmpty()) dao.insertHistory(history)
+        }
+
+        // Keep the outbox and its original revision. The projection still shows local intent
+        // until the worker acknowledges it or reconciles a server conflict.
+        val current = if (newer) incoming else requireNotNull(saved)
+        val matching = keys.filter { BookingPageQuery.matches(it, current) }.toSet()
+        val existing = dao.filterMemberships(current.id).toSet()
+        val removed = existing - matching
+        val added = matching - existing
+        if (removed.isNotEmpty()) dao.removeMemberships(current.id, removed.toList())
+        if (added.isNotEmpty()) dao.upsertQueryEntries(added.map { BookingQueryEntry(it, current.id) })
+        return newer
+    }
+
     internal suspend fun queueStatusChange(id: String, target: BookingStatus) {
         val account = requireNotNull(sessions?.activeSession?.value?.accountScope)
         withContext(NonCancellable) {
@@ -206,4 +277,12 @@ private class DayWindow(date: LocalDate, zone: ZoneId) {
     val start: Instant = date.atStartOfDay(zone).toInstant()
     val end: Instant = date.plusDays(1).atStartOfDay(zone).toInstant()
     val key = "dashboard|$start|$end"
+}
+
+private fun <T> Response<T>.bodyOrThrow(): T {
+    if (!isSuccessful) {
+        errorBody()?.close()
+        throw HttpException(this)
+    }
+    return requireNotNull(body())
 }

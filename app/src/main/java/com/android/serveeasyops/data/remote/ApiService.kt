@@ -27,6 +27,7 @@ interface ApiService {
         @Query("to") to: String? = null,
         @Query("q") customerQuery: String? = null,
         @Tag requiresSession: RequiresSession = RequiresSession,
+        @Tag expectedSession: StoredSession? = null,
     ): Response<BookingPageResponse>
 
     @PATCH("admin/bookings/{id}/status")

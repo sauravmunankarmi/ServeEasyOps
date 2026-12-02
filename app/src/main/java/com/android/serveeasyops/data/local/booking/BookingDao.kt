@@ -2,6 +2,8 @@ package com.android.serveeasyops.data.local.booking
 
 import androidx.paging.PagingSource
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -33,6 +35,12 @@ interface BookingDao {
 
     @Upsert
     suspend fun upsertHistory(history: List<BookingHistoryEntity>)
+
+    @Query("SELECT id FROM booking_history WHERE bookingId = :id AND accountScope IS NULL")
+    suspend fun serverHistoryIds(id: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHistory(history: List<BookingHistoryEntity>)
 
     @Transaction
     suspend fun upsertBookingWithHistory(booking: BookingEntity, history: List<BookingHistoryEntity>) {
@@ -112,6 +120,15 @@ interface BookingDao {
 
     @Query("SELECT * FROM booking_page_keys WHERE filterKey = :filterKey")
     suspend fun pageKey(filterKey: String): BookingPageKey?
+
+    @Query("SELECT filterKey FROM booking_page_keys")
+    suspend fun loadedFilterKeys(): List<String>
+
+    @Query("SELECT filterKey FROM booking_query_entries WHERE bookingId = :id")
+    suspend fun filterMemberships(id: String): List<String>
+
+    @Query("DELETE FROM booking_query_entries WHERE filterKey IN (:filterKeys) AND bookingId = :id")
+    suspend fun removeMemberships(id: String, filterKeys: List<String>)
 
     @Upsert
     suspend fun upsertPageKey(key: BookingPageKey)

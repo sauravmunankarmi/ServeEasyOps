@@ -3,6 +3,7 @@ package com.android.serveeasyops.ui.screens.schedule
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.serveeasyops.data.repository.BookingRepository
+import com.android.serveeasyops.data.repository.TodayScheduleSource
 import com.android.serveeasyops.domain.model.Booking
 import com.android.serveeasyops.domain.model.BookingStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,9 +37,10 @@ internal fun nextVisit(visits: List<Booking>, now: Instant): Booking? = visits.a
     .minWithOrNull(compareBy({ it.slot }, { it.id }))
 
 @HiltViewModel
-class TodayViewModel @Inject constructor(
-    private val repository: BookingRepository, private val clock: Clock,
+class TodayViewModel internal constructor(
+    private val repository: TodayScheduleSource, private val clock: Clock,
 ) : ViewModel() {
+    @Inject constructor(repository: BookingRepository, clock: Clock) : this(repository as TodayScheduleSource, clock)
     private enum class Refresh { Loading, Idle, Failed }
     private val refresh = MutableStateFlow(Refresh.Loading)
     private var refreshJob: Job? = null

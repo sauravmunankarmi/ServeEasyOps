@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.android.serveeasyops.di.MockTestEntryPoint
+import com.android.serveeasyops.BuildConfig
+import com.android.serveeasyops.domain.model.BookingStatus
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +18,10 @@ class MockSyncControlsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val client = EntryPointAccessors.fromApplication(context, MockTestEntryPoint::class.java).okHttpClient()
-                val mock = client.interceptors.filterIsInstance<MockApiInterceptor>().single()
-                val booking = intent.getStringExtra("booking") ?: "pitch-mira"
+                val graph = EntryPointAccessors.fromApplication(context, MockTestEntryPoint::class.java)
+                val mock = graph.okHttpClient().interceptors.filterIsInstance<MockApiInterceptor>().single()
+                val booking = intent.getStringExtra("booking")
+                    ?: if (BuildConfig.USE_PITCH_BOOKINGS) "pitch-mira" else "booking-001"
                 val applied = when (intent.getStringExtra("mode")) {
                     "offline" -> true.also { mock.controls.offline = true }
                     "reset" -> true.also { mock.controls.reset() }
@@ -27,6 +30,14 @@ class MockSyncControlsReceiver : BroadcastReceiver() {
                     }
                     "lose-reply" -> true.also { mock.controls.loseNextReply(booking) }
                     "cancel-on-server" -> mock.cancelAsCustomer(booking)
+                    "emit-new" -> graph.mockBookingSocket().emitNewBooking()
+                    "emit-status" -> {
+                        val target = intent.getStringExtra("status") ?: "CANCELLED"
+                        BookingStatus.entries.firstOrNull { it.toWireValue() == target }
+                            ?.let { graph.mockBookingSocket().emitStatus(booking, it) } ?: false
+                    }
+                    "drop-socket" -> graph.mockBookingSocket().setDisconnected(true)
+                    "resume-socket" -> graph.mockBookingSocket().setDisconnected(false)
                     else -> false
                 }
                 pending.resultCode = if (applied) Activity.RESULT_OK else Activity.RESULT_CANCELED

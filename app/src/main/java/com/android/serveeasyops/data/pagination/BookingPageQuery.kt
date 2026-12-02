@@ -1,6 +1,8 @@
 package com.android.serveeasyops.data.pagination
 
+import com.android.serveeasyops.data.local.booking.BookingEntity
 import com.android.serveeasyops.domain.model.BookingFilters
+import java.time.Instant
 
 internal class BookingPageQuery(filters: BookingFilters) {
     val status = filters.status?.toWireValue()
@@ -10,4 +12,21 @@ internal class BookingPageQuery(filters: BookingFilters) {
 
     // The variable-length search text is last, so delimiters within it cannot collide.
     val key = "${status.orEmpty()}|${fromInclusive ?: ""}|${toExclusive ?: ""}|$customerQuery"
+
+    companion object {
+        // The cache already stores query parameters in its key, including keys created before live updates.
+        fun matches(key: String, booking: BookingEntity): Boolean {
+            val parts = key.split('|', limit = 4)
+            if (parts.size == 3 && parts.first() == "dashboard") {
+                return booking.slot >= Instant.parse(parts[1]).toEpochMilli() &&
+                    booking.slot < Instant.parse(parts[2]).toEpochMilli()
+            }
+            if (parts.size != 4) return false
+            val (status, from, to, customer) = parts
+            return (status.isEmpty() || booking.status == status) &&
+                (from.isEmpty() || booking.slot >= from.toLong()) &&
+                (to.isEmpty() || booking.slot < to.toLong()) &&
+                booking.customerSearch.contains(customer)
+        }
+    }
 }
