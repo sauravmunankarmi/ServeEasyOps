@@ -123,12 +123,14 @@ class BookingRepository internal constructor(
         }
     }
 
-    override suspend fun refreshDay(date: LocalDate, zone: ZoneId) = pageSync.withLock {
+    override suspend fun refreshDay(date: LocalDate, zone: ZoneId) = refreshDay(date, zone, null)
+
+    internal suspend fun refreshDay(date: LocalDate, zone: ZoneId, owner: StoredSession?) = pageSync.withLock {
         val day = DayWindow(date, zone)
         val bookings = linkedMapOf<String, BookingEntity>()
         var page: Int? = 1
         while (page != null) {
-            val response = api.getBookings(page = page, from = day.start.toString(), to = day.end.toString())
+            val response = api.getBookings(page = page, from = day.start.toString(), to = day.end.toString(), expectedSession = owner)
             if (!response.isSuccessful) {
                 response.errorBody()?.close()
                 throw HttpException(response)
@@ -146,12 +148,13 @@ class BookingRepository internal constructor(
 
         // Publish only after all pages succeed. Failed refreshes leave the prior day snapshot intact.
         database.withTransaction {
+            if (owner != null && sessions?.activeSession?.value !== owner) return@withTransaction
             dao.mergeSummaries(bookings.values.toList())
             dao.upsertPageKey(BookingPageKey(day.key, nextPage = null))
             dao.clearQueryEntries(day.key)
             dao.upsertQueryEntries(bookings.keys.map { BookingQueryEntry(day.key, it) })
         }
-        preferences.recordSuccessfulRefresh(Instant.now())
+        if (owner == null || sessions?.activeSession?.value === owner) preferences.recordSuccessfulRefresh(Instant.now())
     }
 
     suspend fun getBooking(id: String): Response<BookingResponse> = pageSync.withLock {

@@ -91,20 +91,30 @@ class _ServiceSheetState extends State<_ServiceSheet> {
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Available for booking'),
                       subtitle: Text(service.active ? 'Active' : 'Inactive'),
-                      value: service.active,
-                      onChanged: (active) =>
-                          catalogue.setAvailability(service.id, active),
+                      value:
+                          catalogue.availabilityTargets[service.id] ??
+                          service.active,
+                      onChanged:
+                          catalogue.availabilityTargets.containsKey(service.id)
+                          ? null
+                          : (active) =>
+                                catalogue.setAvailability(service.id, active),
                     ),
+                    if (catalogue.availabilityErrors.contains(service.id))
+                      const Text("Couldn't update availability. Try again."),
                     if (_saved)
                       Semantics(
                         liveRegion: true,
                         child: const Text('Service saved'),
                       ),
                     OutlinedButton(
-                      onPressed: () => setState(() {
-                        _editing = true;
-                        _saved = false;
-                      }),
+                      onPressed:
+                          catalogue.availabilityTargets.containsKey(service.id)
+                          ? null
+                          : () => setState(() {
+                              _editing = true;
+                              _saved = false;
+                            }),
                       child: const Text('Edit service'),
                     ),
                   ],
@@ -279,15 +289,16 @@ class _ServiceFormState extends State<_ServiceForm> {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     try {
-      final id = context.read<Catalogue>().save(
+      final id = await context.read<Catalogue>().save(
         id: widget.service?.id,
         name: _fields[0].text.trim(),
         minutes: Service.parseMinutes(_fields[1].text)!,
         priceInPaisa: Service.parsePrice(_fields[2].text)!,
         description: _fields[3].text.trim(),
       );
-      widget.onSaved(id);
-    } on StateError {
+      if (mounted) widget.onSaved(id);
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _saving = false;
         _failed = true;

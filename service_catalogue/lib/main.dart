@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'catalogue.dart';
 import 'catalogue_bridge.dart';
+import 'catalogue_repository.dart';
 import 'service_sheet.dart';
 
 void main() => runApp(const MyApp());
@@ -21,7 +22,15 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) => Catalogue(),
+    create: (_) {
+      final host = bridge;
+      return host is AndroidCatalogueBridge
+          ? Catalogue.remote(
+              CatalogueRepository(host.catalogueRequest),
+              host.leave,
+            )
+          : Catalogue();
+    },
     child: CatalogueApp(bridge: bridge),
   );
 }
@@ -128,11 +137,13 @@ class _CataloguePageState extends State<CataloguePage>
         await bridge.baseUrl();
         if (!current()) return;
         await bridge.sessionToken();
-        if (!current()) return;
+        if (!mounted || attachment != _attachment) return;
         setState(() {
           _hostError = null;
           _ready = true;
         });
+        final catalogue = context.read<Catalogue>();
+        if (!catalogue.started) unawaited(catalogue.search(_search.text));
       }
       _headerSubscription = bridge.headers().listen(
         (header) {
@@ -160,6 +171,11 @@ class _CataloguePageState extends State<CataloguePage>
     _headerSubscription = null;
   }
 
+  void _applySearch() {
+    setState(() {});
+    unawaited(context.read<Catalogue>().search(_search.text));
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -173,9 +189,13 @@ class _CataloguePageState extends State<CataloguePage>
   Widget build(BuildContext context) {
     final catalogue = context.watch<Catalogue>();
     final query = _search.text.trim().toLowerCase();
-    final services = catalogue.services
-        .where((service) => service.name.toLowerCase().contains(query))
-        .toList();
+    final services =
+        (catalogue.repository != null
+                ? catalogue.visibleServices
+                : catalogue.services.where(
+                    (service) => service.name.toLowerCase().contains(query),
+                  ))
+            .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -224,13 +244,32 @@ class _CataloguePageState extends State<CataloguePage>
                       ),
                     TextField(
                       controller: _search,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => _applySearch(),
                       decoration: const InputDecoration(
                         labelText: 'Search services',
                         prefixIcon: Icon(Icons.search),
                       ),
                     ),
-                    if (services.isEmpty)
+                    if (catalogue.loading)
+                      const Expanded(
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (catalogue.loadFailed)
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text("Couldn't load services"),
+                              TextButton(
+                                onPressed: _applySearch,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (services.isEmpty)
                       Expanded(
                         child: Center(
                           child: Column(
@@ -243,7 +282,10 @@ class _CataloguePageState extends State<CataloguePage>
                               ),
                               if (query.isNotEmpty)
                                 TextButton(
-                                  onPressed: () => setState(_search.clear),
+                                  onPressed: () {
+                                    _search.clear();
+                                    _applySearch();
+                                  },
                                   child: const Text('Clear search'),
                                 ),
                             ],
@@ -252,13 +294,53 @@ class _CataloguePageState extends State<CataloguePage>
                       )
                     else
                       Expanded(
-                        child: ListView.separated(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: services.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (_, index) => ServiceRow(
-                            key: ValueKey(services[index].id),
-                            service: services[index],
+                        child: NotificationListener<ScrollEndNotification>(
+                          onNotification: (notification) {
+                            if (notification.metrics.extentAfter < 80 &&
+                                !catalogue.appendFailed &&
+                                catalogue.nextPage != null) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted && !catalogue.appendFailed) {
+                                  unawaited(catalogue.append());
+                                }
+                              });
+                            }
+                            return false;
+                          },
+                          child: ListView.separated(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            itemCount:
+                                services.length +
+                                (catalogue.nextPage == null ? 0 : 1),
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (_, index) {
+                              if (index < services.length) {
+                                return ServiceRow(
+                                  key: ValueKey(services[index].id),
+                                  service: services[index],
+                                );
+                              }
+                              if (catalogue.appending) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  if (catalogue.appendFailed)
+                                    const Text("Couldn't load more services"),
+                                  TextButton(
+                                    onPressed: catalogue.append,
+                                    child: Text(
+                                      catalogue.appendFailed
+                                          ? 'Retry'
+                                          : 'Load more',
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ),

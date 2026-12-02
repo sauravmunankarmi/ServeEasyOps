@@ -14,8 +14,26 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 import retrofit2.http.Path
 import retrofit2.http.Tag
+import retrofit2.http.PUT
+import com.google.gson.JsonObject
 
 interface ApiService {
+    @GET("services")
+    suspend fun getServices(@Query("page") page: Int, @Query("q") query: String,
+        @Tag expectedSession: StoredSession? = null, @Tag auth: RequiresSession = RequiresSession): Response<JsonObject>
+
+    @POST("services")
+    suspend fun createService(@Body body: JsonObject, @Tag expectedSession: StoredSession,
+        @Tag auth: RequiresSession = RequiresSession): Response<JsonObject>
+
+    @PUT("services/{id}")
+    suspend fun updateService(@Path("id") id: String, @Body body: JsonObject, @Tag expectedSession: StoredSession,
+        @Tag auth: RequiresSession = RequiresSession): Response<JsonObject>
+
+    @PATCH("services/{id}/active")
+    suspend fun setServiceActive(@Path("id") id: String, @Body body: JsonObject, @Tag expectedSession: StoredSession,
+        @Tag auth: RequiresSession = RequiresSession): Response<JsonObject>
+
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 

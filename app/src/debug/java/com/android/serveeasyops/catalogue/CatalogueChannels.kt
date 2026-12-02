@@ -8,15 +8,21 @@ import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.repository.BookingRepository
+import com.android.serveeasyops.data.remote.ApiService
+import com.android.serveeasyops.data.remote.SessionChangedException
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.android.serveeasyops.domain.model.BookingStatus
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.MethodCall
 import java.net.URI
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -41,6 +47,7 @@ internal class CatalogueChannels(
     private val owner: StoredSession,
     private val bookings: BookingRepository,
     private val clock: Clock,
+    private val api: ApiService,
     engine: FlutterEngine,
 ) : EventChannel.StreamHandler {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -71,11 +78,63 @@ internal class CatalogueChannels(
                     if (token == null) result.error("missing_session", "Sign in to open the catalogue.", null)
                     else result.success(token)
                 }
+                "listServices", "createService", "updateService", "setServiceActive" -> scope.launch {
+                    serviceRequest(call, result)
+                }
+                "serviceSaved" -> {
+                    val id = call.argument<String>("id")
+                    if (id.isNullOrBlank() || sessions.activeSession.value !== owner) {
+                        result.error("invalid_save_event", "The saved service is unavailable.", null)
+                    } else {
+                        result.success(null)
+                        scope.launch {
+                            val date = LocalDate.now(clock)
+                            try {
+                                bookings.refreshDay(date, clock.zone, owner)
+                                Log.d(TAG, "Schedule refreshed after catalogue save")
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                Log.d(TAG, "Schedule refresh after catalogue save failed")
+                            }
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
         events.setStreamHandler(this)
     }
+
+    private suspend fun serviceRequest(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            val response = when (call.method) {
+                "listServices" -> api.getServices(
+                    requireNotNull(call.argument<Int>("page")), call.argument<String>("q").orEmpty(), owner,
+                )
+                "createService" -> api.createService(call.body(), owner)
+                "updateService" -> api.updateService(requireNotNull(call.argument<String>("id")), call.body(), owner)
+                else -> api.setServiceActive(requireNotNull(call.argument<String>("id")), call.body(), owner)
+            }
+            response.errorBody()?.close()
+            when {
+                response.code() == 401 || sessions.activeSession.value !== owner ->
+                    result.error("missing_session", "Sign in to open the catalogue.", null)
+                !response.isSuccessful || response.body() == null ->
+                    result.error("catalogue_request_failed", "Catalogue request failed.", response.code())
+                else -> result.success(response.body().toString())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SessionChangedException) {
+            result.error("missing_session", "Sign in to open the catalogue.", null)
+        } catch (_: Exception) {
+            result.error("catalogue_request_failed", "Catalogue request failed.", null)
+        }
+    }
+
+    private fun MethodCall.body(): JsonObject =
+        JsonParser.parseString(requireNotNull(argument<String>("body"))).asJsonObject
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.android.serveeasyops.di.MockTestEntryPoint
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.model.BookingStatus
@@ -22,7 +23,8 @@ class MockSyncControlsReceiver : BroadcastReceiver() {
                 val mock = graph.okHttpClient().interceptors.filterIsInstance<MockApiInterceptor>().single()
                 val booking = intent.getStringExtra("booking")
                     ?: if (BuildConfig.USE_PITCH_BOOKINGS) "pitch-mira" else "booking-001"
-                val applied = when (intent.getStringExtra("mode")) {
+                val mode = intent.getStringExtra("mode")
+                val applied = when (mode) {
                     "offline" -> true.also { mock.controls.offline = true }
                     "reset" -> true.also { mock.controls.reset() }
                     "patch500" -> true.also {
@@ -38,6 +40,11 @@ class MockSyncControlsReceiver : BroadcastReceiver() {
                     }
                     "drop-socket" -> graph.mockBookingSocket().setDisconnected(true)
                     "resume-socket" -> graph.mockBookingSocket().setDisconnected(false)
+                    "slow-search", "expire-catalogue", "catalogue-load500", "catalogue-append500",
+                    "catalogue-save500", "catalogue-toggle500" -> true.also {
+                        mock.controls.catalogueFault(mode)
+                        Log.d("CatalogueApi", "Armed one-shot fault $mode")
+                    }
                     else -> false
                 }
                 pending.resultCode = if (applied) Activity.RESULT_OK else Activity.RESULT_CANCELED

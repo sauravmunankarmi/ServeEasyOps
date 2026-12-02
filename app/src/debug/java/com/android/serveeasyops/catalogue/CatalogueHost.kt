@@ -6,6 +6,7 @@ import android.util.Log
 import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.repository.BookingRepository
+import com.android.serveeasyops.data.remote.ApiService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.FlutterInjector
@@ -23,6 +24,7 @@ class CatalogueHost @Inject constructor(
     private val sessions: SessionManager,
     private val bookings: BookingRepository,
     private val clock: Clock,
+    private val api: ApiService,
 ) {
     val enabled = true
     private var current: Entry? = null
@@ -52,7 +54,7 @@ class CatalogueHost @Inject constructor(
 
     private fun create(session: StoredSession): Entry {
         val engine = FlutterEngine(context)
-        val entry = Entry(++generation, session, engine, CatalogueChannels(context, sessions, session, bookings, clock, engine))
+        val entry = Entry(++generation, session, engine, CatalogueChannels(context, sessions, session, bookings, clock, api, engine))
         FlutterEngineCache.getInstance().put(CACHE_ID, engine)
         current = entry
         val bundle = FlutterInjector.instance().flutterLoader().findAppBundlePath()

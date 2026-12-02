@@ -24,6 +24,7 @@ class MockApiInterceptor internal constructor(
     internal val bookings: MockBookings,
     internal val controls: MockNetworkControls = MockNetworkControls(),
 ) : Interceptor {
+    private val services = MockServices(context.getSharedPreferences("mock_services", Context.MODE_PRIVATE))
     constructor(context: Context, clock: Clock) : this(
         context,
         MockBookings(
@@ -53,6 +54,7 @@ class MockApiInterceptor internal constructor(
         val segments = request.url.pathSegments
         val bookingRoute = request.method == "GET" && segments.take(2) == listOf("admin", "bookings")
         return when {
+            segments.firstOrNull() == "services" -> authorized(request) { catalogue(request, segments) }
             request.method == "POST" && segments == listOf("auth", "login") -> login(request)
             bookingRoute && segments.size == 2 -> authorized(request) {
                 val page = bookings.page(request.url)
@@ -69,6 +71,46 @@ class MockApiInterceptor internal constructor(
                 authorized(request) { account -> changeStatus(request, segments[2], account.email) }
             else -> errorResponse(request, 404, "route_not_found")
         }
+    }
+
+    private fun catalogue(request: Request, path: List<String>): Response {
+        val method = request.method
+        val page = request.url.queryParameter("page")
+        val query = request.url.queryParameter("q").orEmpty()
+        if (method == "GET" && query == "so" && controls.takeCatalogueFault("slow-search")) Thread.sleep(2_500)
+        val fault = when {
+            controls.takeCatalogueFault("expire-catalogue") -> 401
+            method == "GET" && page == "1" && controls.takeCatalogueFault("catalogue-load500") -> 500
+            method == "GET" && page == "2" && controls.takeCatalogueFault("catalogue-append500") -> 500
+            method in setOf("POST", "PUT") && controls.takeCatalogueFault("catalogue-save500") -> 500
+            method == "PATCH" && controls.takeCatalogueFault("catalogue-toggle500") -> 500
+            else -> null
+        }
+        if (fault != null) {
+            if (BuildConfig.DEBUG) Log.d("CatalogueApi", "$method services page=$page injected HTTP $fault")
+            return errorResponse(request, fault, "mock_catalogue_error")
+        }
+        if (method == "GET" && path.size == 1) {
+            val number = (page ?: "1").toIntOrNull()?.takeIf { it > 0 }
+                ?: return errorResponse(request, 400, "invalid_page")
+            val body = services.page(number, query)
+            if (BuildConfig.DEBUG) {
+                val items = body.getAsJsonArray("items")
+                val first = items.firstOrNull()?.asJsonObject
+                Log.d("CatalogueApi", "GET services page=$number rows=${items.size()} firstId=${first?.get("id")} pricePaisa=${first?.get("price_paisa")}")
+            }
+            return response(request, 200, body.toString())
+        }
+        val body = readJson(request) ?: return errorResponse(request, 400, "invalid_service")
+        val (code, saved) = when {
+            method == "POST" && path.size == 1 -> services.save(null, body)
+            method == "PUT" && path.size == 2 -> services.save(path[1], body)
+            method == "PATCH" && path.size == 3 && path[2] == "active" -> services.availability(path[1], body)
+            else -> return errorResponse(request, 404, "route_not_found")
+        }
+        if (saved == null) return errorResponse(request, code, "catalogue_request_failed")
+        if (BuildConfig.DEBUG) Log.d("CatalogueApi", "$method services HTTP $code id=${saved["id"]}")
+        return response(request, code, saved.toString())
     }
 
     private fun readJson(request: Request): JsonObject? {
@@ -143,6 +185,7 @@ class MockApiInterceptor internal constructor(
             .code(status)
             .message(when (status) {
                 200 -> "OK"
+                201 -> "Created"
                 400 -> "Bad Request"
                 401 -> "Unauthorized"
                 403 -> "Forbidden"

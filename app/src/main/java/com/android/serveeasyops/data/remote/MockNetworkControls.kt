@@ -7,6 +7,10 @@ internal class MockNetworkControls(private val isConnected: () -> Boolean = { tr
     @Volatile var offline = false
     private val serverErrors = mutableSetOf<Pair<String, String>>()
     private val lostReplies = mutableSetOf<String>()
+    private val catalogueFaults = mutableSetOf<String>()
+
+    @Synchronized fun catalogueFault(mode: String) { catalogueFaults.add(mode) }
+    @Synchronized fun takeCatalogueFault(mode: String) = catalogueFaults.remove(mode)
 
     @Synchronized
     fun failNext(method: String, path: String) {
@@ -32,5 +36,6 @@ internal class MockNetworkControls(private val isConnected: () -> Boolean = { tr
         offline = false
         serverErrors.clear()
         lostReplies.clear()
+        catalogueFaults.clear()
     }
 }

@@ -38,6 +38,19 @@ class AndroidCatalogueBridge implements CatalogueBridge {
   static const _methods = MethodChannel('serveeasy/catalogue/methods');
   static const _events = EventChannel('serveeasy/catalogue/header');
 
+  Future<String> catalogueRequest(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
+    if (method == 'serviceSaved') {
+      await _methods.invokeMethod<void>(method, arguments);
+      return '';
+    }
+    final body = await _methods.invokeMethod<String>(method, arguments);
+    if (body == null) throw const FormatException('Missing catalogue response');
+    return body;
+  }
+
   @override
   bool get embedded => true;
 
