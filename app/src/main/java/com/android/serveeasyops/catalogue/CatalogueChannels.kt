@@ -14,6 +14,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.android.serveeasyops.domain.model.BookingStatus
 import com.android.serveeasyops.domain.model.SessionRole
+import com.android.serveeasyops.telemetry.AppTelemetry
+import com.android.serveeasyops.telemetry.ServiceSaveOperation
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -37,7 +39,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -90,6 +91,9 @@ internal class CatalogueChannels(
                     if (owner.role != SessionRole.ADMIN || id.isNullOrBlank() || sessions.activeSession.value !== owner) {
                         result.error("invalid_save_event", "The saved service is unavailable.", null)
                     } else {
+                        val operation = call.arguments<Map<*, *>>()?.get("operation")
+                        ServiceSaveOperation.entries.firstOrNull { it.wireValue == operation }
+                            ?.let(AppTelemetry::serviceSaved)
                         result.success(null)
                         scope.launch {
                             val date = LocalDate.now(clock)

@@ -76,10 +76,12 @@ void main() {
     const channel = MethodChannel('serveeasy/catalogue/methods');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final savedIds = <String>[];
+    final saves = <({String id, String operation})>[];
     var reject = true;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
+        case 'createService':
+          return jsonEncode(row('new-service'));
         case 'updateService':
           expect(call.arguments['id'], 'kitchen');
           if (reject) throw PlatformException(code: 'catalogue_request_failed');
@@ -87,7 +89,10 @@ void main() {
         case 'setServiceActive':
           return jsonEncode({...row('kitchen'), 'active': false});
         case 'serviceSaved':
-          savedIds.add(call.arguments['id'] as String);
+          saves.add((
+            id: call.arguments['id'] as String,
+            operation: call.arguments['operation'] as String,
+          ));
           return null;
         default:
           throw StateError('Unexpected call ${call.method}');
@@ -106,10 +111,19 @@ void main() {
     );
 
     await expectLater(edit(), throwsA(isA<PlatformException>()));
-    expect(savedIds, isEmpty);
+    expect(saves, isEmpty);
     reject = false;
     expect((await edit()).id, 'kitchen');
+    await repository.save(
+      name: 'New service',
+      description: 'Service',
+      minutes: 30,
+      priceInPaisa: 100000,
+    );
     await repository.setActive('kitchen', false);
-    expect(savedIds, ['kitchen']);
+    expect(saves, [
+      (id: 'kitchen', operation: 'edit'),
+      (id: 'new-service', operation: 'create'),
+    ]);
   });
 }

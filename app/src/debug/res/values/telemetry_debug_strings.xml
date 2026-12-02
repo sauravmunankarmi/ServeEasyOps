@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="test_crash">Test crash</string>
+    <string name="test_crash_message">This closes the app to generate a Crashlytics report. Reopen the app after the crash.</string>
+    <string name="test_crash_confirm">Crash app</string>
+    <string name="test_crash_cancel">Cancel</string>
+</resources>

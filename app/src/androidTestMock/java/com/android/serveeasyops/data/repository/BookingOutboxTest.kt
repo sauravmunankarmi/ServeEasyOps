@@ -51,6 +51,7 @@ class BookingOutboxTest {
     private val sessions = SessionManager(MemorySessionStorage())
     private val controls = MockNetworkControls()
     private val attempts = Collections.synchronizedList(mutableListOf<StatusChangeRequest>())
+    private val statusEvents = Collections.synchronizedList(mutableListOf<Pair<BookingStatus, BookingStatus>>())
     private lateinit var database: BookingDatabase
     private lateinit var preferences: BookingPreferences
     private lateinit var server: MockBookings
@@ -66,7 +67,7 @@ class BookingOutboxTest {
         openServer()
         signIn()
         account = checkNotNull(sessions.activeSession.value?.accountScope)
-        repository = BookingRepository(api, database, preferences, sessions)
+        repository = recordingRepository()
         repository.refreshDay(LocalDate.now(pitchClock), pitchClock.zone)
         assertEquals(200, repository.getBooking(MIRA).code())
     }
@@ -147,6 +148,7 @@ class BookingOutboxTest {
         assertEquals(settled, detail())
         assertEquals(listOf("CONFIRMED"), attempts.map { it.status })
         assertEquals(pending.first().mutationId, attempts.single().mutationId)
+        assertTrue(statusEvents.isEmpty())
     }
 
     @Test
@@ -156,6 +158,7 @@ class BookingOutboxTest {
         val saved = database.outboxDao().forBooking(MIRA, account)
         controls.loseNextReply(MIRA)
         assertEquals(SyncResult.RETRY, repository.syncPendingStatusChanges(account))
+        assertTrue(statusEvents.isEmpty())
         val serverAfterFirstAttempt = requireNotNull(api.getBooking(MIRA).body())
         assertEquals(2L, serverAfterFirstAttempt.revision)
         assertEquals(saved, database.outboxDao().forBooking(MIRA, account))
@@ -164,7 +167,7 @@ class BookingOutboxTest {
         database.close()
         database = Room.databaseBuilder(context, BookingDatabase::class.java, name).build()
         openServer()
-        repository = BookingRepository(api, database, preferences, sessions)
+        repository = recordingRepository()
         assertEquals(saved, database.outboxDao().forBooking(MIRA, account))
         val firstDrain = async { repository.syncPendingStatusChanges(account) }
         val secondDrain = async { repository.syncPendingStatusChanges(account) }
@@ -180,6 +183,10 @@ class BookingOutboxTest {
         assertEquals(3L, database.bookingDao().booking(MIRA)?.revision)
         assertFalse(synced.waitingToSync)
         assertFalse(repository.hasPendingStatusChanges(account))
+        assertEquals(listOf(PENDING to CONFIRMED, CONFIRMED to IN_PROGRESS), statusEvents)
+        assertTrue(runCatching { repository.queueStatusChange(MIRA, PENDING) }.isFailure)
+        assertEquals(SyncResult.DRAINED, repository.syncPendingStatusChanges(account))
+        assertEquals(listOf(PENDING to CONFIRMED, CONFIRMED to IN_PROGRESS), statusEvents)
     }
 
     @Test
@@ -217,6 +224,11 @@ class BookingOutboxTest {
         assertEquals(1, detail().booking.history.count { it.status == CONFIRMED })
         assertFalse(repository.hasPendingStatusChanges(account))
     }
+
+    private fun recordingRepository() = BookingRepository(
+        api, database, preferences, sessions,
+        onStatusAcknowledged = { before, after -> statusEvents += before to after },
+    )
 
     private fun openServer() {
         val saved = context.getSharedPreferences(name, Context.MODE_PRIVATE)

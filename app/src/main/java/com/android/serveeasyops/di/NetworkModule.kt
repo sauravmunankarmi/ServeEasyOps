@@ -2,9 +2,11 @@ package com.android.serveeasyops.di
 
 import android.content.Context
 import com.android.serveeasyops.BuildConfig
+import com.android.serveeasyops.data.remote.ApiFailureInterceptor
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.MockApiInterceptor
 import com.android.serveeasyops.data.remote.SessionAuthInterceptor
+import com.android.serveeasyops.telemetry.AppTelemetry
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -28,6 +30,10 @@ object NetworkModule {
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
             addInterceptor(sessionAuth)
+            if (BuildConfig.TELEMETRY_ENABLED) {
+                val variant = BuildConfig.FLAVOR + BuildConfig.BUILD_TYPE.replaceFirstChar(Char::uppercaseChar)
+                addInterceptor(ApiFailureInterceptor(variant, AppTelemetry::apiFailure))
+            }
             if (BuildConfig.USE_MOCK_API) {
                 addInterceptor(MockApiInterceptor(context, clock))
             }

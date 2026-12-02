@@ -26,7 +26,6 @@ class CatalogueHost @Inject constructor(
     private val clock: Clock,
     private val api: ApiService,
 ) {
-    val enabled = true
     private var current: Entry? = null
     private var generation = 0
 

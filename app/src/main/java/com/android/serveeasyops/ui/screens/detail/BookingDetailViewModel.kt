@@ -54,6 +54,14 @@ class BookingDetailViewModel internal constructor(
         }
     }
 
+    internal fun close(id: String) {
+        if (requests.value.id != id) return
+        generation++
+        read?.cancel()
+        read = null
+        requests.value = DetailRequest()
+    }
+
     internal fun change(id: String, target: BookingStatus, onAccepted: () -> Unit = {}) {
         val previous = requests.value
         if (id != previous.id || previous.busy || previous.missing) return

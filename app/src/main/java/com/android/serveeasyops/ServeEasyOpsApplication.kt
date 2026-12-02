@@ -30,6 +30,7 @@ class ServeEasyOpsApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installDebugStrictMode()
         if (BuildConfig.FCM_ENABLED) bookingAlerts.createChannels()
         scope.launch { bookingLive.followSession() }
         scope.launch(Dispatchers.Main.immediate) { catalogueHost.followSession() }

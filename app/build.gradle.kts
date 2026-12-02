@@ -1,13 +1,16 @@
 import java.util.Properties
 
 buildscript {
-    if (providers.gradleProperty("enableFcm").orNull == "true") {
+    val fcm = providers.gradleProperty("enableFcm").orNull == "true"
+    val telemetry = providers.gradleProperty("enableTelemetry").orNull == "true"
+    if (fcm || telemetry) {
         repositories {
             google()
             mavenCentral()
         }
         dependencies { classpath("com.google.gms:google-services:4.6.0") }
     }
+    if (telemetry) dependencies { classpath("com.google.firebase:firebase-crashlytics-gradle:3.0.8") }
 }
 
 plugins {
@@ -19,7 +22,9 @@ plugins {
 }
 
 val enableFcm = providers.gradleProperty("enableFcm").orNull == "true"
-if (enableFcm) apply(plugin = "com.google.gms.google-services")
+val enableTelemetry = providers.gradleProperty("enableTelemetry").orNull == "true"
+if (enableFcm || enableTelemetry) apply(plugin = "com.google.gms.google-services")
+if (enableTelemetry) apply(plugin = "com.google.firebase.crashlytics")
 
 val mapsKey = Properties().apply {
     val local = rootProject.file("local.properties")
@@ -43,6 +48,7 @@ android {
         manifestPlaceholders["mapsApiKey"] = mapsKey
         manifestPlaceholders["fcmEnabled"] = enableFcm.toString()
         buildConfigField("boolean", "FCM_ENABLED", enableFcm.toString())
+        buildConfigField("boolean", "TELEMETRY_ENABLED", enableTelemetry.toString())
         buildConfigField("boolean", "HAS_MAPS_KEY", mapsKey.isNotEmpty().toString())
     }
 
@@ -71,6 +77,9 @@ android {
     sourceSets.getByName("main").kotlin.directories.add(
         if (enableFcm) "src/fcm/java" else "src/noFcm/java",
     )
+    sourceSets.getByName("main").kotlin.directories.add(
+        if (enableTelemetry) "src/telemetry/java" else "src/noTelemetry/java",
+    )
     sourceSets.getByName("test").resources.directories.add("src/mock/assets")
     sourceSets.getByName("androidTest").assets.directories.add("schemas")
 
@@ -78,7 +87,7 @@ android {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                packageScope = setOf("com.android.serveeasyops.**", "androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -96,14 +105,33 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+val ktlint by configurations.creating {
+    isCanBeConsumed = false
+}
+
+tasks.register<JavaExec>("ktlintCheck") {
+    group = "verification"
+    description = "Checks handwritten Kotlin in every Android source set."
+    classpath = ktlint
+    mainClass.set("com.pinterest.ktlint.Main")
+    workingDir(projectDir)
+    args("src/**/*.kt")
+}
+
 dependencies {
+    add(ktlint.name, libs.ktlint.cli)
+    if (enableFcm || enableTelemetry) implementation(platform(libs.firebase.bom))
     if (enableFcm) {
-        implementation(platform(libs.firebase.bom))
         implementation(libs.firebase.messaging)
+    }
+    if (enableTelemetry) {
+        implementation(libs.firebase.crashlytics)
+        implementation(libs.firebase.analytics)
     }
     implementation(libs.maps.compose)
     implementation(libs.play.services.location)
     debugImplementation("com.android.service_catalogue:flutter_debug:1.0")
+    releaseImplementation("com.android.service_catalogue:flutter_release:1.0")
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     ksp(libs.androidx.room.compiler)

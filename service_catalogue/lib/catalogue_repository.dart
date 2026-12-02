@@ -48,7 +48,10 @@ class CatalogueRepository {
       throw const FormatException('The response changed the service ID');
     }
     try {
-      await request('serviceSaved', {'id': saved.id});
+      await request('serviceSaved', {
+        'id': saved.id,
+        'operation': id == null ? 'create' : 'edit',
+      });
     } on PlatformException {
       // The service is already saved. A host notification error must not retry POST.
     } on MissingPluginException {

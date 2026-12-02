@@ -37,7 +37,10 @@ internal fun BookingDetailRoute(id: String, zone: ZoneId, viewModel: BookingDeta
     val detail by remember(id) { viewModel.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
     val request by viewModel.request.collectAsStateWithLifecycle()
     val sharing = viewModel.sharing?.let { rememberVisitSharing(it, detail?.booking) }
-    LaunchedEffect(id) { viewModel.load(id) }
+    DisposableEffect(id, viewModel) {
+        viewModel.load(id)
+        onDispose { viewModel.close(id) }
+    }
     BookingSheet(detail, request.takeIf { it.id == id } ?: DetailRequest(id), zone, onClose,
         onRetry = { viewModel.load(id) },
         sharingContent = { sharing?.let { VisitSharingControls(id, it) } },

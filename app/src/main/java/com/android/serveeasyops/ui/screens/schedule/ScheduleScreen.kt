@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.android.serveeasyops.R
 import com.android.serveeasyops.navigation.BookingLink
+import com.android.serveeasyops.telemetry.AppTelemetry
 import com.android.serveeasyops.ui.screens.detail.BookingDetailRoute
 import com.android.serveeasyops.ui.screens.detail.BookingDetailViewModel
 import com.android.serveeasyops.ui.screens.map.VisitMapRoute
@@ -43,6 +44,7 @@ internal fun ScheduleRoute(
     var allTab by rememberSaveable { mutableStateOf(false) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val testCrash = rememberTestCrashAction()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     val todayList = rememberLazyListState()
@@ -91,7 +93,12 @@ internal fun ScheduleRoute(
         Column(Modifier.widthIn(max = OpsLayout.contentMaxWidth).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.schedule_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { mapOpen = true }) { Text(stringResource(R.string.visit_map)) }
+                TextButton(onClick = {
+                    if (!mapOpen) {
+                        mapOpen = true
+                        AppTelemetry.mapOpened()
+                    }
+                }) { Text(stringResource(R.string.visit_map)) }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more_options)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -119,6 +126,7 @@ internal fun ScheduleRoute(
                                 onBookingAlerts()
                             })
                         }
+                        TestCrashMenuItem(testCrash) { menu = false }
                         DropdownMenuItem(text = { Text(stringResource(R.string.session_sign_out)) },
                             onClick = { menu = false; onSignOut() })
                     }

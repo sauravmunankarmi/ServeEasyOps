@@ -40,6 +40,7 @@ internal class BookingStatusOutbox(
     private val database: BookingDatabase,
     private val sessions: SessionManager?,
     private val clock: Clock,
+    private val onStatusAcknowledged: (BookingStatus, BookingStatus) -> Unit,
 ) {
     private val bookings = database.bookingDao()
     private val queue = database.outboxDao()
@@ -92,10 +93,7 @@ internal class BookingStatusOutbox(
         database.withTransaction {
             if (bookings.booking(id)?.status != BookingStatus.CANCELLED.toWireValue()) return@withTransaction
             val change = queue.forBooking(id, account).firstOrNull() ?: return@withTransaction
-            val issue = if (change.target == BookingStatus.CONFIRMED.toWireValue()) {
-                SyncIssue.CUSTOMER_CANCELLED_CONFIRMATION
-            } else SyncIssue.CONFLICT
-            reject(change, snapshot = null, issue = issue)
+            reject(change, snapshot = null, issue = conflictIssue(change.target, BookingStatus.CANCELLED))
         }
     }
 
@@ -107,8 +105,8 @@ internal class BookingStatusOutbox(
             expectedSession = session,
         )
         response.errorBody()?.close()
-        return when (val code = response.code()) {
-            in 200..299 -> {
+        return when (StatusChangeResponse.fromHttp(response.code())) {
+            StatusChangeResponse.ACKNOWLEDGE -> {
                 val snapshot = response.body().snapshot(change.bookingId) ?: return SyncResult.RETRY
                 if (snapshot.revision <= change.baseRevision ||
                     snapshot.booking.status.toWireValue() != change.target ||
@@ -119,17 +117,16 @@ internal class BookingStatusOutbox(
                 acknowledge(change, snapshot)
                 SyncResult.DRAINED
             }
-            401 -> SyncResult.SESSION_ENDED
-            409 -> {
+            StatusChangeResponse.SESSION_ENDED -> SyncResult.SESSION_ENDED
+            StatusChangeResponse.FETCH_CONFLICT -> {
                 queue.awaitConflictDetail(change.mutationId)
                 recoverConflict(change, session)
             }
-            408, 425, 429, in 500..599 -> SyncResult.RETRY
-            in 400..499 -> {
+            StatusChangeResponse.REJECT -> {
                 reject(change, snapshot = null, issue = SyncIssue.REJECTED)
                 SyncResult.DRAINED
             }
-            else -> SyncResult.RETRY
+            StatusChangeResponse.RETRY -> SyncResult.RETRY
         }
     }
 
@@ -139,21 +136,29 @@ internal class BookingStatusOutbox(
         if (response.code() == 401) return SyncResult.SESSION_ENDED
         if (!response.isSuccessful) return SyncResult.RETRY
         val snapshot = response.body().snapshot(change.bookingId) ?: return SyncResult.RETRY
-        val issue = if (change.target == BookingStatus.CONFIRMED.toWireValue() &&
-            snapshot.booking.status == BookingStatus.CANCELLED
-        ) SyncIssue.CUSTOMER_CANCELLED_CONFIRMATION else SyncIssue.CONFLICT
-        reject(change, snapshot, issue)
+        reject(change, snapshot, conflictIssue(change.target, snapshot.booking.status))
         return SyncResult.DRAINED
     }
 
-    private suspend fun acknowledge(change: PendingBookingChange, snapshot: BookingSnapshot) =
-        database.withTransaction {
-            if (queue.byMutationId(change.mutationId) == null) return@withTransaction
+    private suspend fun acknowledge(change: PendingBookingChange, snapshot: BookingSnapshot) {
+        val previous = database.withTransaction {
+            if (queue.byMutationId(change.mutationId) == null) return@withTransaction null
+            val confirmed = bookings.booking(change.bookingId)
+            val nextStatus = snapshot.booking.status
+            // Live updates can already have advanced the local row before the PATCH returns.
+            val priorStatus = confirmed?.takeIf { it.revision == change.baseRevision }
+                ?.let { BookingStatus.fromWireValue(it.status) }
+                ?: snapshot.booking.history.sortedBy { it.timestamp }.let { history ->
+                    history.getOrNull(history.indexOfLast { it.status == nextStatus } - 1)?.status
+                }
             storeServerSnapshot(snapshot)
             remove(change)
             val next = queue.forBooking(change.bookingId, change.accountScope).firstOrNull()
             if (next != null) queue.rebase(next.mutationId, snapshot.revision)
+            priorStatus?.takeIf { it.canTransitionTo(nextStatus) }
         }
+        if (previous != null) onStatusAcknowledged(previous, snapshot.booking.status)
+    }
 
     private suspend fun reject(change: PendingBookingChange, snapshot: BookingSnapshot?, issue: SyncIssue) =
         database.withTransaction {

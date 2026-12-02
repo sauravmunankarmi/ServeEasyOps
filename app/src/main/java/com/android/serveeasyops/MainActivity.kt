@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                                 bookingLink = request,
                                 onLinkHandled = { if (pendingLink === link) pendingLink = null },
                                 onBookingAlerts = alerts,
-                                onOpenCatalogue = if (catalogue.enabled) ({ catalogue.open(this@MainActivity) }) else null,
+                                onOpenCatalogue = { catalogue.open(this@MainActivity) },
                             )
                         },
                         modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),

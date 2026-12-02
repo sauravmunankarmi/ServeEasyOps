@@ -31,6 +31,7 @@ import com.android.serveeasyops.domain.model.Booking
 import com.android.serveeasyops.domain.model.BookingFilters
 import com.android.serveeasyops.domain.model.SessionRole
 import com.android.serveeasyops.domain.model.BookingStatus
+import com.android.serveeasyops.telemetry.AppTelemetry
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -59,6 +60,7 @@ class BookingRepository internal constructor(
     private val preferences: BookingPreferences,
     private val sessions: SessionManager? = null,
     private val clock: Clock = Clock.systemUTC(),
+    onStatusAcknowledged: (BookingStatus, BookingStatus) -> Unit = AppTelemetry::bookingStatusChanged,
     private val scheduleSync: (String) -> Unit = {},
 ) : TodayScheduleSource {
     @Inject
@@ -69,10 +71,10 @@ class BookingRepository internal constructor(
         sessions: SessionManager,
         clock: Clock,
         scheduler: BookingSyncScheduler,
-    ) : this(api, database, preferences, sessions, clock, scheduler::schedule)
+    ) : this(api, database, preferences, sessions, clock, scheduleSync = scheduler::schedule)
 
     private val dao = database.bookingDao()
-    private val outbox = BookingStatusOutbox(api, database, sessions, clock)
+    private val outbox = BookingStatusOutbox(api, database, sessions, clock, onStatusAcknowledged)
     private val activeSession = sessions?.activeSession
         ?: flowOf(null)
     private val pageSync = Mutex()
@@ -278,15 +280,16 @@ class BookingRepository internal constructor(
     ): Boolean {
         val incoming = snapshot.booking.toEntity(snapshot.revision)
         val saved = dao.booking(incoming.id)
-        val savedRevision = saved?.revision
-        if (!repairingCache && savedRevision != null && snapshot.revision <= savedRevision) return false
-        val newer = savedRevision == null || snapshot.revision > savedRevision
+        val update = RemoteSnapshotUpdate.decide(snapshot.revision, saved?.revision, repairingCache)
+        if (update == RemoteSnapshotUpdate.IGNORE) return false
+        val newer = update == RemoteSnapshotUpdate.REPLACE
+        val repairEqual = update == RemoteSnapshotUpdate.REPAIR_EQUAL
         if (newer) dao.upsertBookings(listOf(incoming))
-        else if (saved.assignedStaffId != incoming.assignedStaffId && savedRevision == snapshot.revision) {
+        else if (repairEqual && saved != null && saved.assignedStaffId != incoming.assignedStaffId) {
             dao.upsertBookings(listOf(saved.copy(assignedStaffId = incoming.assignedStaffId)))
         }
 
-        if (newer || (savedRevision == snapshot.revision && saved.status == incoming.status)) {
+        if (newer || (repairEqual && saved?.status == incoming.status)) {
             val recorded = dao.serverHistoryIds(incoming.id).toHashSet()
             val history = snapshot.booking.history.filterNot { it.id in recorded }.map { it.toEntity(incoming.id) }
             if (history.isNotEmpty()) dao.insertHistory(history)
