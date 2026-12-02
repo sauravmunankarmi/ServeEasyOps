@@ -1,4 +1,22 @@
 <resources>
+    <string name="visit_map">Visit map</string>
+    <string name="view_schedule">View schedule</string>
+    <string name="map_key">Map key</string>
+    <string name="map_show_location">Show my location</string>
+    <string name="map_unavailable">Map unavailable</string>
+    <string name="map_visits_unavailable">Couldn\'t load today\'s visits</string>
+    <string name="map_no_visits">No visits on the map today</string>
+    <string name="map_location_denied">Location access is off</string>
+    <string name="map_location_disabled">Device location is off</string>
+    <string name="map_enable_location">Enable device location</string>
+    <string name="map_app_settings">Open settings</string>
+    <string name="map_location_approximate">Showing approximate location</string>
+    <string name="map_location_not_found">Couldn\'t find your current location</string>
+    <string name="map_marker_description">%1$s, %2$s, %3$s</string>
+    <plurals name="mapped_visits">
+        <item quantity="one">%d visit on the map</item>
+        <item quantity="other">%d visits on the map</item>
+    </plurals>
     <string name="service_catalogue">Service catalogue</string>
     <string name="app_name">ServeEasy Ops</string>
     <string name="login_email">Work email</string>

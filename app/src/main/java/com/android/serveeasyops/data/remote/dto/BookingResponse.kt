@@ -42,8 +42,9 @@ private fun BookingResponse.toBooking(events: List<BookingHistoryResponse?>): Bo
     service = requireNotNull(service),
     slot = Instant.parse(requireNotNull(slot)),
     address = requireNotNull(address),
-    latitude = requireNotNull(latitude),
-    longitude = requireNotNull(longitude),
+    // Keep an unmapped booking in the required REAL columns using out-of-range values.
+    latitude = latitude?.takeIf { it in -90.0..90.0 } ?: 91.0,
+    longitude = longitude?.takeIf { it in -180.0..180.0 } ?: 181.0,
     notes = requireNotNull(notes),
     status = BookingStatus.fromWireValue(requireNotNull(status)),
     history = events.map {

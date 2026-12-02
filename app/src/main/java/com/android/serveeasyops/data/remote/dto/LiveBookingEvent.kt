@@ -20,7 +20,10 @@ internal fun decodeLiveBooking(payload: String): RemoteBookingSnapshot? = try {
     require(data.text("id") == id && data.revision() == revision && data.text("status") == status)
     for (field in listOf("customer", "service", "slot", "address")) data.text(field)
     data.text("notes", allowEmpty = true)
-    for (field in listOf("latitude", "longitude")) require(data.getAsJsonPrimitive(field).isNumber)
+    for (field in listOf("latitude", "longitude")) {
+        val value = data[field]
+        require(value == null || value.isJsonNull || (value.isJsonPrimitive && value.asJsonPrimitive.isNumber))
+    }
     for (entry in data.getAsJsonArray("history")) {
         val row = entry.asJsonObject
         for (field in listOf("id", "status", "timestamp")) row.text(field)
@@ -36,7 +39,6 @@ internal fun BookingResponse.liveSnapshot(expectedId: String): RemoteBookingSnap
     val booking = toDomain()
     require(booking.id == expectedId && booking.id.isNotBlank())
     require(listOf(booking.customer, booking.service, booking.address).none(String::isBlank))
-    require(booking.latitude in -90.0..90.0 && booking.longitude in -180.0..180.0)
     booking.slot.toEpochMilli()
     booking.history.forEach { it.timestamp.toEpochMilli() }
     val eventIds = booking.history.map { it.id }

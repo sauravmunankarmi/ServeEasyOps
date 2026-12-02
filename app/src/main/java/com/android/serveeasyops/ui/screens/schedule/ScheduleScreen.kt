@@ -26,6 +26,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.android.serveeasyops.R
 import com.android.serveeasyops.ui.screens.detail.BookingDetailRoute
 import com.android.serveeasyops.ui.screens.detail.BookingDetailViewModel
+import com.android.serveeasyops.ui.screens.map.VisitMapRoute
 import com.android.serveeasyops.ui.theme.OpsLayout
 
 @Composable
@@ -37,6 +38,7 @@ internal fun ScheduleRoute(
     val query by all.query.collectAsStateWithLifecycle()
     LaunchedEffect(state.date) { today.refreshDay() }
     var allTab by rememberSaveable { mutableStateOf(false) }
+    var mapOpen by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var source by rememberSaveable { mutableStateOf<String?>(null) }
@@ -45,6 +47,10 @@ internal fun ScheduleRoute(
     val snackbar = remember { SnackbarHostState() }
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     val tabFocus = remember { FocusRequester() }
+    if (mapOpen) {
+        VisitMapRoute(state, detail, onRetryDay = today::refreshDay) { mapOpen = false }
+        return
+    }
     fun open(id: String, key: String) {
         source = key
         selectedId = id
@@ -70,6 +76,7 @@ internal fun ScheduleRoute(
         Column(Modifier.widthIn(max = OpsLayout.contentMaxWidth).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.schedule_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = { mapOpen = true }) { Text(stringResource(R.string.visit_map)) }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more_options)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

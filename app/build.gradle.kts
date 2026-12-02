@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,11 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
+
+val mapsKey = Properties().apply {
+    val local = rootProject.file("local.properties")
+    if (local.isFile) local.inputStream().use(::load)
+}.getProperty("MAPS_API_KEY").orEmpty().trim()
 
 android {
     namespace = "com.android.serveeasyops"
@@ -20,6 +27,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["mapsApiKey"] = mapsKey
+        buildConfigField("boolean", "HAS_MAPS_KEY", mapsKey.isNotEmpty().toString())
     }
 
     flavorDimensions += "environment"
@@ -70,6 +79,8 @@ room {
 }
 
 dependencies {
+    implementation(libs.maps.compose)
+    implementation(libs.play.services.location)
     debugImplementation("com.android.service_catalogue:flutter_debug:1.0")
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

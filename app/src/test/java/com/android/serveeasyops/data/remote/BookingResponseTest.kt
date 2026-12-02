@@ -8,9 +8,21 @@ import com.android.serveeasyops.domain.model.BookingStatus
 import com.google.gson.Gson
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookingResponseTest {
+    @Test
+    fun missingAndInvalidCoordinatesKeepTheBookingAvailableWithoutAMarker() {
+        val fixture = readFixture()
+        assertTrue(fixture.toDomain().hasMapCoordinates)
+        val missing = fixture.copy(latitude = null).toDomain()
+        assertEquals("booking-001", missing.id)
+        assertFalse(missing.hasMapCoordinates)
+        assertFalse(fixture.copy(longitude = 181.0).toDomain().hasMapCoordinates)
+    }
+
     @Test
     fun decodesFixtureFields() {
         val response = readFixture()

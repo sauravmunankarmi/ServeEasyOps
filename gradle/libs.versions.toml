@@ -19,8 +19,12 @@ room = "2.8.5"
 paging = "3.5.2"
 datastore = "1.2.1"
 work = "2.11.2"
+mapsCompose = "6.4.0"
+playServicesLocation = "21.3.0"
 
 [libraries]
+maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }

@@ -31,22 +31,23 @@ internal fun BookingStatus.labelId(): Int = when (this) {
     BookingStatus.CANCELLED -> R.string.status_cancelled
 }
 
+internal fun BookingStatus.glyphId(): Int = when (this) {
+    BookingStatus.PENDING -> R.drawable.ic_clock
+    BookingStatus.CONFIRMED -> R.drawable.ic_calendar_check
+    BookingStatus.IN_PROGRESS -> R.drawable.ic_play
+    BookingStatus.COMPLETED -> R.drawable.ic_check
+    BookingStatus.CANCELLED -> R.drawable.ic_close
+}
+
 @Composable
 internal fun StatusBadge(status: BookingStatus, modifier: Modifier = Modifier) {
     val colors = LocalDaybook.current.badges.getValue(status)
-    val glyph = when (status) {
-        BookingStatus.PENDING -> R.drawable.ic_clock
-        BookingStatus.CONFIRMED -> R.drawable.ic_calendar_check
-        BookingStatus.IN_PROGRESS -> R.drawable.ic_play
-        BookingStatus.COMPLETED -> R.drawable.ic_check
-        BookingStatus.CANCELLED -> R.drawable.ic_close
-    }
     Row(
         modifier.background(colors.fill, CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(painterResource(glyph), null, Modifier.size(13.dp), tint = colors.ink)
+        Icon(painterResource(status.glyphId()), null, Modifier.size(13.dp), tint = colors.ink)
         Text(stringResource(status.labelId()), color = colors.ink, style = MaterialTheme.typography.labelMedium)
     }
 }

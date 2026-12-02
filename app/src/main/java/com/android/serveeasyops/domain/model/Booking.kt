@@ -20,6 +20,9 @@ data class Booking(
     val status: BookingStatus,
     val history: List<BookingHistoryEntry>,
 ) {
+    val hasMapCoordinates: Boolean
+        get() = latitude in -90.0..90.0 && longitude in -180.0..180.0
+
     fun transition(entry: BookingHistoryEntry): Booking? {
         if (!status.canTransitionTo(entry.status)) return null
         return copy(status = entry.status, history = history + entry)
