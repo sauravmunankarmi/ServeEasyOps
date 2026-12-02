@@ -61,13 +61,13 @@ class LoginViewModelTest {
         try {
             val repository = FakeSessionRepository()
             val model = LoginViewModel(repository, SavedStateHandle())
-            model.updateEmail("staff@example.test")
+            model.updateEmail("staff1@example.test")
             repository.result.complete(SignInResult.BAD_CREDENTIALS)
             model.updatePassword("wrong")
             model.submit()
             runCurrent()
             assertEquals(SignInResult.BAD_CREDENTIALS, model.uiState.value.result)
-            assertEquals("staff@example.test", model.uiState.value.email)
+            assertEquals("staff1@example.test", model.uiState.value.email)
             assertEquals("wrong", model.uiState.value.password)
             assertFalse(model.uiState.value.submitting)
         } finally {

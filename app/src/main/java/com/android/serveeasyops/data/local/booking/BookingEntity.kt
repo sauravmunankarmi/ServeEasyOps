@@ -21,14 +21,15 @@ data class BookingEntity(
     val notes: String,
     val status: String,
     val revision: Long? = null,
+    val assignedStaffId: String? = null,
 ) {
     fun toDomain(history: List<BookingHistoryEntry> = emptyList()): Booking = Booking(
         id, customer, service, Instant.ofEpochMilli(slot), address, latitude, longitude, notes,
-        BookingStatus.fromWireValue(status), history,
+        BookingStatus.fromWireValue(status), history, assignedStaffId,
     )
 }
 
 fun Booking.toEntity(revision: Long? = null) = BookingEntity(
     id, customer, customer.lowercase(), service, slot.toEpochMilli(), address, latitude, longitude,
-    notes, status.toWireValue(), revision,
+    notes, status.toWireValue(), revision, assignedStaffId,
 )

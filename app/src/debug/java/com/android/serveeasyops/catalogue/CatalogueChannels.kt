@@ -13,6 +13,7 @@ import com.android.serveeasyops.data.remote.SessionChangedException
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.android.serveeasyops.domain.model.BookingStatus
+import com.android.serveeasyops.domain.model.SessionRole
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -81,9 +82,12 @@ internal class CatalogueChannels(
                 "listServices", "createService", "updateService", "setServiceActive" -> scope.launch {
                     serviceRequest(call, result)
                 }
+                "canEditServices" -> result.success(
+                    sessions.activeSession.value === owner && owner.role == SessionRole.ADMIN,
+                )
                 "serviceSaved" -> {
                     val id = call.argument<String>("id")
-                    if (id.isNullOrBlank() || sessions.activeSession.value !== owner) {
+                    if (owner.role != SessionRole.ADMIN || id.isNullOrBlank() || sessions.activeSession.value !== owner) {
                         result.error("invalid_save_event", "The saved service is unavailable.", null)
                     } else {
                         result.success(null)
@@ -108,6 +112,14 @@ internal class CatalogueChannels(
 
     private suspend fun serviceRequest(call: MethodCall, result: MethodChannel.Result) {
         try {
+            if (sessions.activeSession.value !== owner) {
+                result.error("missing_session", "Sign in to open the catalogue.", null)
+                return
+            }
+            if (call.method != "listServices" && owner.role != SessionRole.ADMIN) {
+                result.error("forbidden", "Only admins can edit services.", 403)
+                return
+            }
             val response = when (call.method) {
                 "listServices" -> api.getServices(
                     requireNotNull(call.argument<Int>("page")), call.argument<String>("q").orEmpty(), owner,
@@ -120,6 +132,7 @@ internal class CatalogueChannels(
             when {
                 response.code() == 401 || sessions.activeSession.value !== owner ->
                     result.error("missing_session", "Sign in to open the catalogue.", null)
+                response.code() == 403 -> result.error("forbidden", "Only admins can edit services.", 403)
                 !response.isSuccessful || response.body() == null ->
                     result.error("catalogue_request_failed", "Catalogue request failed.", response.code())
                 else -> result.success(response.body().toString())

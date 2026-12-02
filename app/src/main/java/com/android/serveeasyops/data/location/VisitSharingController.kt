@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.local.StoredSession
+import com.android.serveeasyops.domain.model.SessionRole
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
@@ -26,9 +27,14 @@ class VisitSharingController @Inject constructor(
     private val current = MutableStateFlow<SharingVisit?>(null)
     internal val active = current.asStateFlow()
 
+    internal fun canShare(assignedStaffId: String?): Boolean {
+        val owner = sessions.activeSession.value ?: return false
+        return owner.role == SessionRole.STAFF && owner.userId != null && owner.userId == assignedStaffId
+    }
+
     // UI actions and Service callbacks are serialized on the main thread.
-    internal fun start(id: String, customer: String) {
-        if (current.value != null || !context.hasVisitLocation() || !context.isDeviceLocationOn()) return
+    internal fun start(id: String, customer: String, assignedStaffId: String?) {
+        if (!canShare(assignedStaffId) || current.value != null || !context.hasVisitLocation() || !context.isDeviceLocationOn()) return
         val session = sessions.activeSession.value?.takeIf { it.expiresAtMillis > System.currentTimeMillis() } ?: return
         val share = SharingVisit(UUID.randomUUID().toString(), id, customer, session)
         current.value = share

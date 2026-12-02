@@ -38,6 +38,9 @@ class AndroidCatalogueBridge implements CatalogueBridge {
   static const _methods = MethodChannel('serveeasy/catalogue/methods');
   static const _events = EventChannel('serveeasy/catalogue/header');
 
+  Future<bool> canEditServices() async =>
+      await _methods.invokeMethod<bool>('canEditServices') ?? false;
+
   Future<String> catalogueRequest(
     String method,
     Map<String, Object?> arguments,

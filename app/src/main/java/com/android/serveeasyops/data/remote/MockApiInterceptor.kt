@@ -41,6 +41,7 @@ class MockApiInterceptor internal constructor(
             JsonParser.parseReader(reader).asJsonArray.map { entry ->
                 val account = entry.asJsonObject
                 MockAccount(
+                    id = account.get("id").asString,
                     email = account.get("email").asString,
                     password = account.get("password").asString,
                     role = account.get("role").asString,
@@ -57,27 +58,27 @@ class MockApiInterceptor internal constructor(
         val bookingRoute = request.method == "GET" && segments.take(2) == listOf("admin", "bookings")
         return when {
             request.method == "POST" && segments == listOf("staff", "location") ->
-                authorized(request) { reportLocation(request) }
-            segments.firstOrNull() == "services" -> authorized(request) { catalogue(request, segments) }
+                authorized(request) { reportLocation(request, it) }
+            segments.firstOrNull() == "services" -> authorized(request) { catalogue(request, segments, it) }
             request.method == "POST" && segments == listOf("auth", "login") -> login(request)
             bookingRoute && segments.size == 2 -> authorized(request) {
-                val page = bookings.page(request.url)
+                val page = bookings.page(request.url, it::canRead)
                 if (page == null) errorResponse(request, 400, "invalid_booking_filters")
                 else response(request, 200, page.toString())
             }
             bookingRoute && segments.size == 3 && segments[2].isNotEmpty() -> authorized(request) {
-                val detail = bookings.detail(segments[2])
+                val detail = bookings.detail(segments[2])?.takeIf(it::canRead)
                 if (detail == null) errorResponse(request, 404, "booking_not_found")
                 else response(request, 200, detail.toString())
             }
             request.method == "PATCH" && segments.size == 4 &&
                 segments.take(2) == listOf("admin", "bookings") && segments.last() == "status" ->
-                authorized(request) { account -> changeStatus(request, segments[2], account.email) }
+                authorized(request) { account -> changeStatus(request, segments[2], account) }
             else -> errorResponse(request, 404, "route_not_found")
         }
     }
 
-    private fun reportLocation(request: Request): Response {
+    private fun reportLocation(request: Request, account: MockAccount): Response {
         val json = readJson(request) ?: return errorResponse(request, 400, "invalid_location")
         fun coordinate(key: String): Double? = json[key]
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
@@ -89,7 +90,9 @@ class MockApiInterceptor internal constructor(
             return errorResponse(request, 400, "invalid_location")
         }
         val received = synchronized(bookings) {
-            val booking = bookings.detail(id) ?: return errorResponse(request, 404, "booking_not_found")
+            val booking = bookings.detail(id)?.takeIf {
+                account.role == "STAFF" && it["assigned_staff_id"]?.asString == account.id
+            } ?: return errorResponse(request, 404, "booking_not_found")
             if (booking["status"].asString != BookingStatus.IN_PROGRESS.toWireValue()) {
                 return errorResponse(request, 409, "booking_not_in_progress")
             }
@@ -109,8 +112,11 @@ class MockApiInterceptor internal constructor(
 
     internal data class AcceptedLocation(val report: StaffLocationReport, val receivedAt: Instant)
 
-    private fun catalogue(request: Request, path: List<String>): Response {
+    private fun catalogue(request: Request, path: List<String>, account: MockAccount): Response {
         val method = request.method
+        if (method != "GET" && account.role != "ADMIN") {
+            return errorResponse(request, 403, "forbidden_role")
+        }
         val page = request.url.queryParameter("page")
         val query = request.url.queryParameter("q").orEmpty()
         if (method == "GET" && query == "so" && controls.takeCatalogueFault("slow-search")) Thread.sleep(2_500)
@@ -161,7 +167,7 @@ class MockApiInterceptor internal constructor(
 
     internal fun cancelAsCustomer(id: String): Boolean = bookings.cancelAsCustomer(id)
 
-    private fun changeStatus(request: Request, id: String, account: String): Response {
+    private fun changeStatus(request: Request, id: String, account: MockAccount): Response {
         val json = readJson(request) ?: return errorResponse(request, 400, "invalid_status_change")
         val target = BookingStatus.entries.find { it.toWireValue() == json.string("status") }
         val revision = json.get("expected_revision")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
@@ -173,7 +179,10 @@ class MockApiInterceptor internal constructor(
         if (BuildConfig.DEBUG) {
             Log.d("MockBookingSync", "PATCH booking=$id target=${target.toWireValue()} revision=$revision mutation=$mutationId")
         }
-        val (code, updated) = bookings.changeStatus(id, target, revision, account, mutationId)
+        val (code, updated) = synchronized(bookings) {
+            if (bookings.detail(id)?.let(account::canRead) != true) 404 to null
+            else bookings.changeStatus(id, target, revision, account.id, mutationId)
+        }
         if (code == 200 && controls.shouldLoseReply(id)) throw IOException("Mock reply lost after commit")
         return when (code) {
             200 -> response(request, 200, updated.toString())
@@ -199,7 +208,10 @@ class MockApiInterceptor internal constructor(
         val body = JsonObject().apply {
             addProperty("access_token", checkNotNull(account.token))
             addProperty("expires_in", 3600)
-            add("user", JsonObject().apply { addProperty("role", account.role) })
+            add("user", JsonObject().apply {
+                addProperty("role", account.role)
+                addProperty("id", account.id)
+            })
         }
         return response(request, 200, body.toString())
     }
@@ -236,11 +248,15 @@ class MockApiInterceptor internal constructor(
         get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
 
     private class MockAccount(
+        val id: String,
         val email: String,
         val password: String,
         val role: String,
         val token: String?,
-    )
+    ) {
+        fun canRead(booking: JsonObject): Boolean =
+            role == "ADMIN" || booking["assigned_staff_id"]?.asString == id
+    }
 
     private companion object {
         val MUTATION_ID = Regex("[A-Za-z0-9_-]{1,128}")

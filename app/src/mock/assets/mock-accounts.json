@@ -3,17 +3,34 @@
     "email": "admin@example.test",
     "password": "MockPass123!",
     "role": "ADMIN",
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJBRE1JTiIsImlzcyI6InNlcnZlZWFzeS1tb2NrIn0.FarDVohBdXgvLf1S5GnHRea_B4FAJxZmOHxtNaULGPQ"
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJBRE1JTiIsImlzcyI6InNlcnZlZWFzeS1tb2NrIn0.FarDVohBdXgvLf1S5GnHRea_B4FAJxZmOHxtNaULGPQ",
+    "id": "admin"
   },
   {
-    "email": "staff@example.test",
+    "email": "staff1@example.test",
     "password": "MockPass123!",
     "role": "STAFF",
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdGFmZiIsInJvbGUiOiJTVEFGRiIsImlzcyI6InNlcnZlZWFzeS1tb2NrIn0.07CiCgg9zq9DAEraBHG6GkDvGF6464-uVbOIItWuHWw"
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdGFmZjEiLCJyb2xlIjoiU1RBRkYiLCJpc3MiOiJzZXJ2ZWVhc3ktbW9jayJ9.BpcOV8NmsqIF5NQSTEid_Dawxp2zoo4_GBx7dImy1GQ",
+    "id": "staff1"
+  },
+  {
+    "email": "staff2@example.test",
+    "password": "MockPass123!",
+    "role": "STAFF",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdGFmZjIiLCJyb2xlIjoiU1RBRkYiLCJpc3MiOiJzZXJ2ZWVhc3ktbW9jayJ9.HOTYzOkxMJzJY_giioHnelYG7JEyCD7wizja79BbI14",
+    "id": "staff2"
+  },
+  {
+    "email": "staff3@example.test",
+    "password": "MockPass123!",
+    "role": "STAFF",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdGFmZjMiLCJyb2xlIjoiU1RBRkYiLCJpc3MiOiJzZXJ2ZWVhc3ktbW9jayJ9.B_d1YuhSurPbbKh1zpdBnO47dACcVeMZmgAq-kSR8tM",
+    "id": "staff3"
   },
   {
     "email": "guest@example.test",
     "password": "MockPass123!",
-    "role": "GUEST"
+    "role": "GUEST",
+    "id": "guest"
   }
 ]

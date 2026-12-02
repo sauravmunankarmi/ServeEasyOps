@@ -23,7 +23,7 @@ class MockBookingListTest {
         sessions.signOut()
         try {
             assertEquals(401, api.getBookings(1).code())
-            assertEquals(SignInResult.SUCCESS, sessions.signIn("staff@example.test", "MockPass123!"))
+            assertEquals(SignInResult.SUCCESS, sessions.signIn("admin@example.test", "MockPass123!"))
             val first = requireNotNull(api.getBookings(1).body())
             val second = requireNotNull(api.getBookings(2).body())
             assertEquals(listOf("booking-002", "booking-001", "booking-003"), first.items.ids())
@@ -46,6 +46,33 @@ class MockBookingListTest {
             assertEquals(listOf("booking-001", "booking-004"), api.getBookings(1, customerQuery = " ASHA ").body()?.items.ids())
             val combined = api.getBookings(1, "CONFIRMED", start, end, "asha").body()?.items
             assertEquals(listOf("booking-001"), combined.ids())
+        } finally {
+            sessions.signOut()
+        }
+    }
+
+    @Test
+    fun staffOnlyReadAndUpdateTheirAssignedVisits() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val graph = EntryPointAccessors.fromApplication(context, MockTestEntryPoint::class.java)
+        val sessions = graph.sessionRepository()
+        val api = graph.apiService()
+        try {
+            for ((number, ids) in mapOf(
+                1 to setOf("booking-001", "booking-003", "booking-005"),
+                2 to setOf("booking-002", "booking-004", "booking-006"),
+                3 to emptySet<String>(),
+            )) {
+                assertEquals(SignInResult.SUCCESS, sessions.signIn("staff$number@example.test", "MockPass123!"))
+                val page = requireNotNull(api.getBookings(1).body())
+                assertEquals(ids, page.items.ids().toSet())
+                assertNull(page.nextPage)
+                assertEquals(if (number == 1) 200 else 404, api.getBooking("booking-001").code())
+                if (number != 1) {
+                    val body = com.android.serveeasyops.data.remote.dto.StatusChangeRequest("IN_PROGRESS", 1)
+                    assertEquals(404, api.changeStatus("booking-001", body).code())
+                }
+            }
         } finally {
             sessions.signOut()
         }

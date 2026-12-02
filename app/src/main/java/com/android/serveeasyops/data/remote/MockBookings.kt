@@ -27,12 +27,13 @@ internal class MockBookings(
         val extra = assets.open(filename).bufferedReader().use {
             JsonParser.parseReader(it).asJsonArray.map { item -> item.asJsonObject }
         }
-        val live = changes.getString("pitch-sana", null)?.let { JsonParser.parseString(it).asJsonObject }
+        val live = if (changes.contains("pitch-sana")) readLiveSeed() else null
         (first + extra + listOfNotNull(live))
             .map { seed ->
                 val id = seed["id"].asString
                 val saved = changes.getString(id, null)?.let { JsonParser.parseString(it).asJsonObject }
                 val json = saved ?: seed.apply { addProperty("revision", 1L) }
+                if (seed.has("assigned_staff_id")) json.add("assigned_staff_id", seed["assigned_staff_id"])
                 BookingFixture(json, Instant.parse(json["slot"].asString), id)
             }
             .sortedWith(compareBy({ it.slot }, { it.id }))
@@ -45,14 +46,16 @@ internal class MockBookings(
     @Synchronized
     fun createSana(): JsonObject? {
         detail("pitch-sana")?.let { return it.takeIf { row -> row["revision"].asLong == 1L } }
-        val json = assets.open("booking-live-sana.json").bufferedReader().use {
-            JsonParser.parseReader(it).asJsonObject
-        }
+        val json = readLiveSeed()
         val id = json["id"].asString
         if (!changes.edit().putString(id, json.toString()).commit()) return null
         ordered.add(BookingFixture(json, Instant.parse(json["slot"].asString), id))
         ordered.sortWith(compareBy({ it.slot }, { it.id }))
         return json.deepCopy()
+    }
+
+    private fun readLiveSeed() = assets.open("booking-live-sana.json").bufferedReader().use {
+        JsonParser.parseReader(it).asJsonObject
     }
 
     @Synchronized
@@ -108,7 +111,7 @@ internal class MockBookings(
     }
 
     @Synchronized
-    fun page(url: HttpUrl): JsonObject? {
+    fun page(url: HttpUrl, canRead: (JsonObject) -> Boolean): JsonObject? {
         val pageText = url.queryParameter("page")
         val page = if (pageText == null) 1 else pageText.toIntOrNull() ?: return null
         if (page < 1) return null
@@ -128,7 +131,7 @@ internal class MockBookings(
 
         val query = url.queryParameter("q").orEmpty().trim().lowercase()
         val matches = ordered.filter { item ->
-            (status == null || item.json["status"].asString == status) &&
+            canRead(item.json) && (status == null || item.json["status"].asString == status) &&
                 (start == null || item.slot >= start) &&
                 (end == null || item.slot < end) &&
                 item.json["customer"].asString.lowercase().contains(query)

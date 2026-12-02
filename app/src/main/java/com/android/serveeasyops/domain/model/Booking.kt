@@ -19,6 +19,7 @@ data class Booking(
     val notes: String,
     val status: BookingStatus,
     val history: List<BookingHistoryEntry>,
+    val assignedStaffId: String? = null,
 ) {
     val hasMapCoordinates: Boolean
         get() = latitude in -90.0..90.0 && longitude in -180.0..180.0

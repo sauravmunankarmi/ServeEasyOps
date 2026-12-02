@@ -21,7 +21,16 @@ class StoredSession(
     val expiresAtMillis: Long,
     val role: SessionRole,
     val accountScope: String? = null,
-)
+    val userId: String? = null,
+) {
+    internal val bookingAccess: String
+        get() = if (role == SessionRole.ADMIN) "*" else userId ?: ""
+
+    internal fun canReadBooking(assignedStaffId: String?): Boolean =
+        role == SessionRole.ADMIN || (userId != null && userId == assignedStaffId)
+
+    internal fun bookingQueryKey(key: String) = "account|${role.name}|${requireNotNull(accountScope)}|$key"
+}
 
 interface SessionStorage {
     fun read(): StoredSession?
@@ -46,7 +55,7 @@ class KeystoreSessionStorage @Inject constructor(
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, IV_BYTES))
         }
         val json = JSONObject(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString())
-        if (!json.has("accountScope")) {
+        if (!json.has("accountScope") || !json.has("userId")) {
             clear()
             return null
         }
@@ -55,6 +64,7 @@ class KeystoreSessionStorage @Inject constructor(
             json.getLong("expiresAtMillis"),
             SessionRole.valueOf(json.getString("role")),
             json.getString("accountScope"),
+            json.getString("userId"),
         )
     }
 
@@ -64,6 +74,7 @@ class KeystoreSessionStorage @Inject constructor(
             .put("expiresAtMillis", session.expiresAtMillis)
             .put("role", session.role.name)
             .put("accountScope", session.accountScope)
+            .put("userId", session.userId)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.ENCRYPT_MODE, existingKey() ?: createKey())
         }

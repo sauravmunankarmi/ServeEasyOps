@@ -3,7 +3,12 @@ import 'package:provider/provider.dart';
 
 import 'catalogue.dart';
 
-Future<void> openServiceSheet(BuildContext context, {String? id}) {
+Future<void> openServiceSheet(
+  BuildContext context, {
+  String? id,
+  bool canEdit = true,
+}) {
+  if (id == null && !canEdit) return Future.value();
   FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<void>(
     context: context,
@@ -11,13 +16,16 @@ Future<void> openServiceSheet(BuildContext context, {String? id}) {
     isDismissible: false,
     enableDrag: false,
     useSafeArea: true,
-    builder: (_) =>
-        FractionallySizedBox(heightFactor: 0.9, child: _ServiceSheet(id: id)),
+    builder: (_) => FractionallySizedBox(
+      heightFactor: 0.9,
+      child: _ServiceSheet(id: id, canEdit: canEdit),
+    ),
   );
 }
 
 class _ServiceSheet extends StatefulWidget {
-  const _ServiceSheet({this.id});
+  const _ServiceSheet({this.id, required this.canEdit});
+  final bool canEdit;
   final String? id;
 
   @override
@@ -28,6 +36,7 @@ class _ServiceSheetState extends State<_ServiceSheet> {
   late String? _id = widget.id;
   late bool _editing = _id == null;
   bool _saved = false;
+  bool _editDenied = false;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +61,7 @@ class _ServiceSheetState extends State<_ServiceSheet> {
                     ),
                   ],
                 )
-              : _editing
+              : _editing && widget.canEdit
               ? _ServiceForm(
                   service: service,
                   onCancel: () {
@@ -95,7 +104,10 @@ class _ServiceSheetState extends State<_ServiceSheet> {
                           catalogue.availabilityTargets[service.id] ??
                           service.active,
                       onChanged:
-                          catalogue.availabilityTargets.containsKey(service.id)
+                          !widget.canEdit ||
+                              catalogue.availabilityTargets.containsKey(
+                                service.id,
+                              )
                           ? null
                           : (active) =>
                                 catalogue.setAvailability(service.id, active),
@@ -107,14 +119,25 @@ class _ServiceSheetState extends State<_ServiceSheet> {
                         liveRegion: true,
                         child: const Text('Service saved'),
                       ),
+                    if (_editDenied)
+                      Semantics(
+                        liveRegion: true,
+                        child: const Text('Only admins can edit services.'),
+                      ),
                     OutlinedButton(
                       onPressed:
                           catalogue.availabilityTargets.containsKey(service.id)
                           ? null
-                          : () => setState(() {
-                              _editing = true;
-                              _saved = false;
-                            }),
+                          : () {
+                              if (!widget.canEdit) {
+                                setState(() => _editDenied = true);
+                                return;
+                              }
+                              setState(() {
+                                _editing = true;
+                                _saved = false;
+                              });
+                            },
                       child: const Text('Edit service'),
                     ),
                   ],

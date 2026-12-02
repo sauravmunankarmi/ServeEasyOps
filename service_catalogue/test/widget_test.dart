@@ -30,6 +30,30 @@ Future<void> enter(WidgetTester tester, int field, String value) async {
 }
 
 void main() {
+  testWidgets('staff can read the service but cannot edit it', (tester) async {
+    final catalogue = Catalogue();
+    addTearDown(catalogue.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: catalogue,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ServiceRow(service: pitchServices.first, canEdit: false),
+          ),
+        ),
+      ),
+    );
+    await press(tester, find.text('Kitchen deep clean'));
+    await press(tester, find.text('Edit service'));
+    expect(find.text('Only admins can edit services.'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+      isNull,
+    );
+    expect(catalogue.find('kitchen')?.price, 'NPR 2,400');
+  });
+
   testWidgets(
     'fake host sends header changes and disposal cancels its listener',
     (tester) async {

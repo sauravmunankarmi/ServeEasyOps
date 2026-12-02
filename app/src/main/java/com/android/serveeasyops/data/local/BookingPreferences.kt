@@ -10,16 +10,20 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.map
 
 class BookingPreferences @Inject constructor(private val store: DataStore<Preferences>) {
-    val lastSuccessfulRefresh = store.data.map { it[LAST_REFRESH]?.let(Instant::ofEpochMilli) }
+    val lastSuccessfulRefresh = lastSuccessfulRefresh(null)
+    fun lastSuccessfulRefresh(account: String?) = store.data.map { it[refreshKey(account)]?.let(Instant::ofEpochMilli) }
     val compactBookingRows = store.data.map { it[COMPACT_ROWS] ?: false }
 
-    suspend fun recordSuccessfulRefresh(at: Instant) {
-        store.edit { it[LAST_REFRESH] = at.toEpochMilli() }
+    suspend fun recordSuccessfulRefresh(at: Instant, account: String? = null) {
+        store.edit { it[refreshKey(account)] = at.toEpochMilli() }
     }
 
     suspend fun setCompactBookingRows(enabled: Boolean) {
         store.edit { it[COMPACT_ROWS] = enabled }
     }
+
+    private fun refreshKey(account: String?) =
+        account?.let { longPreferencesKey("booking_last_refresh_$it") } ?: LAST_REFRESH
 
     private companion object {
         val LAST_REFRESH = longPreferencesKey("booking_last_refresh")

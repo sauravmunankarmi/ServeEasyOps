@@ -72,7 +72,7 @@ class BookingRepositoryTest {
         preferences = openPreferences()
         assertEquals(
             SignInResult.SUCCESS,
-            graph.sessionRepository().signIn("staff@example.test", "MockPass123!"),
+            graph.sessionRepository().signIn("admin@example.test", "MockPass123!"),
         )
     }
 

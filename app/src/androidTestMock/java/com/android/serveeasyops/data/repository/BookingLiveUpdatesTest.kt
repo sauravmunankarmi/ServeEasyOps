@@ -57,6 +57,7 @@ class BookingLiveUpdatesTest {
     private val sessions = SessionManager(MemorySessionStorage())
     private val date = LocalDate.now(pitchClock)
     private lateinit var database: BookingDatabase
+    private lateinit var server: MockBookings
     private lateinit var endpoint: MockBookingSocketEndpoint
     private lateinit var repository: BookingRepository
     private lateinit var client: OkHttpClient
@@ -64,7 +65,7 @@ class BookingLiveUpdatesTest {
 
     @Before
     fun setUp() = runBlocking {
-        val server = MockBookings(context.assets, true, context.getSharedPreferences(name, Context.MODE_PRIVATE), pitchClock)
+        server = MockBookings(context.assets, true, context.getSharedPreferences(name, Context.MODE_PRIVATE), pitchClock)
         client = OkHttpClient.Builder()
             .addInterceptor(SessionAuthInterceptor(sessions))
             .addInterceptor(MockApiInterceptor(context, server))
@@ -76,7 +77,7 @@ class BookingLiveUpdatesTest {
         }
         repository = BookingRepository(api, database, BookingPreferences(store), sessions, pitchClock)
         assertEquals(SignInResult.SUCCESS,
-            DefaultSessionRepository(api, sessions).signIn("staff@example.test", "MockPass123!"))
+            DefaultSessionRepository(api, sessions).signIn("staff1@example.test", "MockPass123!"))
         endpoint = MockBookingSocketEndpoint(client, context)
         repository.refreshDay(date, pitchClock.zone)
     }
@@ -130,9 +131,9 @@ class BookingLiveUpdatesTest {
                 assertNull(repository.observeBooking(SANA).first())
                 assertTrue(repository.applyLiveEvent(created))
                 assertFalse(repository.applyLiveEvent(created))
-                assertEquals(setOf(search, pending, all).map { BookingPageQuery(it).key }.toSet(),
-                    database.bookingDao().filterMemberships(SANA).filterNot { it.startsWith("dashboard|") }.toSet())
-                assertEquals(2, repository.observeDayCounts(date, pitchClock.zone).first()[PENDING])
+                assertEquals(setOf(search, pending, all).map { BookingPageQuery(it, sessions.activeSession.value).key }.toSet(),
+                    database.bookingDao().filterMemberships(SANA).filterNot { "|dashboard|" in it }.toSet())
+                assertEquals(1, repository.observeDayCounts(date, pitchClock.zone).first()[PENDING])
 
                 assertTrue(endpoint.emitStatus(MIRA, CANCELLED))
                 val changed = messages.receive()
@@ -147,7 +148,7 @@ class BookingLiveUpdatesTest {
                 assertEquals(2L, database.bookingDao().booking(MIRA)?.revision)
                 assertEquals(listOf("pitch-mira-created", "status-2"),
                     database.bookingDao().observeBooking(MIRA).first()!!.toDomain().history.map { it.id })
-                assertTrue(BookingPageQuery(cancelled).key in database.bookingDao().filterMemberships(MIRA))
+                assertTrue(BookingPageQuery(cancelled, sessions.activeSession.value).key in database.bookingDao().filterMemberships(MIRA))
                 val local = repository.observeDetail(MIRA).first()!!
                 assertEquals(CONFIRMED, local.booking.status)
                 assertTrue(local.waitingToSync)
@@ -158,6 +159,44 @@ class BookingLiveUpdatesTest {
                 assertEquals(CANCELLED, reconciled.booking.status)
                 assertFalse(reconciled.waitingToSync)
                 assertEquals(SyncIssue.CUSTOMER_CANCELLED_CONFIRMATION, reconciled.issue)
+            }
+        } finally {
+            socket.cancel()
+            messages.cancel()
+            target.close()
+        }
+    }
+
+    @Test
+    fun socketDeliversOnlyEventsForTheConnectedStaffMember() = runBlocking {
+        assertEquals(SignInResult.SUCCESS,
+            DefaultSessionRepository(api, sessions).signIn("staff2@example.test", "MockPass123!"))
+        val owner = checkNotNull(sessions.activeSession.value)
+        val target = endpoint.open(owner)
+        val messages = Channel<String>(2)
+        val socket = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build().newWebSocket(
+            Request.Builder().url(target.url).header("Authorization", "Bearer ${owner.token}").build(),
+            object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    messages.trySend(text)
+                }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    messages.close(t)
+                }
+            },
+        )
+        try {
+            withTimeout(10_000) {
+                while (endpoint.connectedClients() != 1) delay(20)
+                assertTrue(endpoint.emitNewBooking())
+                assertTrue(endpoint.emitStatus("pitch-rohan", CONFIRMED))
+                val event = checkNotNull(decodeLiveBooking(messages.receive()))
+                assertEquals("pitch-rohan", event.booking.id)
+                val sana = requireNotNull(server.detail(SANA))
+                assertFalse(repository.applyLiveEvent(
+                    """{"type":"booking_created","booking_id":"$SANA","revision":1,"event_id":"pitch-sana-created","status":"PENDING","booking":$sana}""",
+                ))
+                assertNull(repository.observeBooking(SANA).first())
             }
         } finally {
             socket.cancel()
@@ -188,7 +227,7 @@ class BookingLiveUpdatesTest {
                     .first { day -> day.visits.any { it.id == SANA } }
                 assertEquals(1, schedule.visits.count { it.id == SANA })
                 assertEquals(1, endpoint.connectedClients())
-                assertTrue(BookingPageQuery(search).key in database.bookingDao().filterMemberships(SANA))
+                assertTrue(BookingPageQuery(search, sessions.activeSession.value).key in database.bookingDao().filterMemberships(SANA))
                 assertTrue(endpoint.emitNewBooking())
                 assertEquals(listOf("pitch-sana-created"),
                     repository.observeBooking(SANA).first()!!.history.map { it.id })

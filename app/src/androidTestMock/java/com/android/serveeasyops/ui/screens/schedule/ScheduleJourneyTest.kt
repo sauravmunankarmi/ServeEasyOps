@@ -87,7 +87,7 @@ class ScheduleJourneyTest {
     private fun signIn() = runBlocking {
         Assert.assertEquals(
             SignInResult.SUCCESS,
-            DefaultSessionRepository(api, sessions).signIn("staff@example.test", "MockPass123!"),
+            DefaultSessionRepository(api, sessions).signIn("admin@example.test", "MockPass123!"),
         )
     }
 

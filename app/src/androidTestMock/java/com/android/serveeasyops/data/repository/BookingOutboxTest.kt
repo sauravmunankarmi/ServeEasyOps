@@ -192,6 +192,18 @@ class BookingOutboxTest {
         assertEquals(1L, api.getBooking(MIRA).body()?.revision)
 
         sessions.signOut()
+        signIn("staff2@example.test")
+        assertEquals(SyncResult.SESSION_ENDED, repository.syncPendingStatusChanges(account))
+        assertNull(repository.observeBooking(MIRA).first())
+        assertEquals(404, api.getBooking(MIRA).code())
+        assertEquals(1, attempts.size)
+
+        signIn("staff3@example.test")
+        val date = java.time.LocalDate.now(pitchClock)
+        assertTrue(repository.observeDaySchedule(date, pitchClock.zone).first().visits.isEmpty())
+        assertTrue(repository.observeDayCounts(date, pitchClock.zone).first().isEmpty())
+        assertNull(repository.lastSuccessfulRefresh.first())
+
         signIn("admin@example.test")
         assertEquals(SyncResult.SESSION_ENDED, repository.syncPendingStatusChanges(account))
         assertEquals(PENDING, detail().booking.status)
@@ -224,7 +236,7 @@ class BookingOutboxTest {
         api = NetworkModule.provideApiService(NetworkModule.provideRetrofit(client))
     }
 
-    private suspend fun signIn(email: String = "staff@example.test") {
+    private suspend fun signIn(email: String = "staff1@example.test") {
         assertEquals(SignInResult.SUCCESS, DefaultSessionRepository(api, sessions).signIn(email, "MockPass123!"))
     }
 

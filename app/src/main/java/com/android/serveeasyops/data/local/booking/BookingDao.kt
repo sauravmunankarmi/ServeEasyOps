@@ -18,13 +18,14 @@ private const val DAY_BOOKING_MEMBERSHIP = """
 private const val PROJECT_STATUS = """
     WITH projected AS (
         SELECT b.id, b.customer, b.customerSearch, b.service, b.slot, b.address,
-            b.latitude, b.longitude, b.notes, b.revision,
+            b.latitude, b.longitude, b.notes, b.revision, b.assignedStaffId,
             COALESCE(
                 (SELECT target FROM booking_outbox WHERE bookingId = b.id AND accountScope = :accountScope
                     ORDER BY sequence DESC LIMIT 1),
                 b.status
             ) AS status
         FROM bookings AS b
+        WHERE (:bookingAccess = '*' OR b.assignedStaffId = :bookingAccess)
     )
 """
 
@@ -76,7 +77,7 @@ interface BookingDao {
         GROUP BY status
     """)
     fun observeStatusCounts(
-        startInclusive: Long, endExclusive: Long, filterKey: String? = null, accountScope: String? = null,
+        startInclusive: Long, endExclusive: Long, filterKey: String? = null, accountScope: String? = null, bookingAccess: String = "*",
     ): Flow<List<BookingStatusCount>>
 
     // A left join returns the completion marker even when the day has no bookings.
@@ -88,7 +89,7 @@ interface BookingDao {
         ORDER BY b.slot, b.id
     """)
     fun observeDay(
-        startInclusive: Long, endExclusive: Long, filterKey: String, accountScope: String? = null,
+        startInclusive: Long, endExclusive: Long, filterKey: String, accountScope: String? = null, bookingAccess: String = "*",
     ): Flow<List<DayBookingRow>>
 
     @Query(PROJECT_STATUS + """
@@ -115,7 +116,7 @@ interface BookingDao {
         fromInclusive: Long?,
         toExclusive: Long?,
         customerQuery: String,
-        accountScope: String? = null,
+        accountScope: String? = null, bookingAccess: String = "*",
     ): PagingSource<Int, BookingEntity>
 
     @Query("SELECT * FROM booking_page_keys WHERE filterKey = :filterKey")
@@ -142,8 +143,10 @@ interface BookingDao {
 
 // While there is a pending command, only sync can advance the acknowledged snapshot.
 internal suspend fun BookingDao.mergeSummaries(bookings: List<BookingEntity>) {
-    upsertBookings(bookings.filter { booking ->
-        !hasPending(booking.id) && acceptsSnapshot(booking)
+    upsertBookings(bookings.mapNotNull { incoming ->
+        val saved = booking(incoming.id)
+        if (saved != null && hasPending(incoming.id)) saved.copy(assignedStaffId = incoming.assignedStaffId)
+        else incoming.takeIf { acceptsSnapshot(it) }
     })
 }
 

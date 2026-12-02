@@ -15,4 +15,5 @@ class LoginResponse(
 
 data class LoginUserResponse(
     @SerializedName("role") val role: String?,
+    @SerializedName("id") val id: String?,
 )

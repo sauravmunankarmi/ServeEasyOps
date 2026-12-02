@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BookingEntity::class, BookingHistoryEntity::class, BookingPageKey::class, BookingQueryEntry::class,
         PendingBookingChange::class, BookingSyncIssue::class,
     ],
-    version = 2,
+    version = 3,
 )
 abstract class BookingDatabase : RoomDatabase() {
     abstract fun bookingDao(): BookingDao
@@ -39,5 +39,14 @@ val BOOKING_MIGRATION_1_2 = object : Migration(1, 2) {
                 FOREIGN KEY(bookingId) REFERENCES bookings(id) ON UPDATE NO ACTION ON DELETE CASCADE
             )
         """.trimIndent())
+    }
+}
+
+val BOOKING_MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE bookings ADD COLUMN assignedStaffId TEXT")
+        db.execSQL("DELETE FROM booking_page_keys")
+        // Keep parents of queued writes so the foreign key preserves their original author.
+        db.execSQL("DELETE FROM bookings WHERE id NOT IN (SELECT bookingId FROM booking_outbox)")
     }
 }

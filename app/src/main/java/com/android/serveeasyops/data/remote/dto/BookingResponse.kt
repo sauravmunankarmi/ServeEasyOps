@@ -18,6 +18,7 @@ data class BookingResponse(
     @SerializedName("status") val status: String?,
     @SerializedName("history") val history: List<BookingHistoryResponse?>?,
     @SerializedName("revision") val revision: Long? = null,
+    @SerializedName("assigned_staff_id") val assignedStaffId: String? = null,
 )
 
 data class StatusChangeRequest(
@@ -47,6 +48,7 @@ private fun BookingResponse.toBooking(events: List<BookingHistoryResponse?>): Bo
     longitude = longitude?.takeIf { it in -180.0..180.0 } ?: 181.0,
     notes = requireNotNull(notes),
     status = BookingStatus.fromWireValue(requireNotNull(status)),
+    assignedStaffId = assignedStaffId,
     history = events.map {
         val entry = requireNotNull(it)
         BookingHistoryEntry(

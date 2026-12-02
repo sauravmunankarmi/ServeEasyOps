@@ -83,7 +83,7 @@ class MockBookingSocketEndpoint @Inject constructor(
         if (BuildConfig.DEBUG) {
             Log.d("BookingLive", "$type booking=${event["booking_id"]} event=${event["event_id"]} revision=${event["revision"]}")
         }
-        listener?.broadcast(event.toString())
+        listener?.broadcast(event.toString(), booking["assigned_staff_id"]?.asString)
         return true
     }
 
@@ -128,7 +128,8 @@ class MockBookingSocketEndpoint @Inject constructor(
         }
 
         @Synchronized
-        fun broadcast(message: String) {
+        fun broadcast(message: String, assignedStaffId: String?) {
+            if (!session.canReadBooking(assignedStaffId)) return
             sockets.removeAll { !it.send(message) }
         }
 

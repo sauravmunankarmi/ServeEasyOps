@@ -100,6 +100,7 @@ class _CataloguePageState extends State<CataloguePage>
   CatalogueHeader? _header;
   String? _hostError;
   bool _ready = false;
+  bool _canEdit = false;
   bool _listening = false;
   int _attachment = 0;
 
@@ -137,10 +138,13 @@ class _CataloguePageState extends State<CataloguePage>
         await bridge.baseUrl();
         if (!current()) return;
         await bridge.sessionToken();
+        final canEdit =
+            bridge is AndroidCatalogueBridge && await bridge.canEditServices();
         if (!mounted || attachment != _attachment) return;
         setState(() {
           _hostError = null;
           _ready = true;
+          _canEdit = canEdit;
         });
         final catalogue = context.read<Catalogue>();
         if (!catalogue.started) unawaited(catalogue.search(_search.text));
@@ -188,6 +192,7 @@ class _CataloguePageState extends State<CataloguePage>
   @override
   Widget build(BuildContext context) {
     final catalogue = context.watch<Catalogue>();
+    final canEdit = !widget.bridge.embedded || _canEdit;
     final query = _search.text.trim().toLowerCase();
     final services =
         (catalogue.repository != null
@@ -317,6 +322,7 @@ class _CataloguePageState extends State<CataloguePage>
                             itemBuilder: (_, index) {
                               if (index < services.length) {
                                 return ServiceRow(
+                                  canEdit: canEdit,
                                   key: ValueKey(services[index].id),
                                   service: services[index],
                                 );
@@ -351,6 +357,11 @@ class _CataloguePageState extends State<CataloguePage>
       bottomNavigationBar:
           widget.bridge.embedded && (!_ready || _hostError != null)
           ? null
+          : !canEdit
+          ? const SafeArea(
+              minimum: EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Text('View only. Only admins can change services.'),
+            )
           : SafeArea(
               minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: FilledButton.icon(
@@ -368,9 +379,10 @@ class _CataloguePageState extends State<CataloguePage>
 }
 
 class ServiceRow extends StatefulWidget {
-  const ServiceRow({super.key, required this.service});
+  const ServiceRow({super.key, required this.service, this.canEdit = true});
 
   final Service service;
+  final bool canEdit;
 
   @override
   State<ServiceRow> createState() => _ServiceRowState();
@@ -386,7 +398,11 @@ class _ServiceRowState extends State<ServiceRow> {
   }
 
   Future<void> _open() async {
-    await openServiceSheet(context, id: widget.service.id);
+    await openServiceSheet(
+      context,
+      id: widget.service.id,
+      canEdit: widget.canEdit,
+    );
     if (mounted) _focus.requestFocus();
   }
 

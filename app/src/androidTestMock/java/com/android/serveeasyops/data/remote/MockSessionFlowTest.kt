@@ -47,7 +47,11 @@ class MockSessionFlowTest {
         assertNotNull(admin.body()?.accessToken)
         assertEquals(3600L, admin.body()?.expiresInSeconds)
         assertEquals("ADMIN", admin.body()?.user?.role)
-        assertEquals("STAFF", api.login(LoginRequest("staff@example.test", PASSWORD)).body()?.user?.role)
+        for (number in 1..3) {
+            val user = api.login(LoginRequest("staff$number@example.test", PASSWORD)).body()?.user
+            assertEquals("STAFF", user?.role)
+            assertEquals("staff$number", user?.id)
+        }
         assertEquals(400, api.login(LoginRequest("invalid", "")).code())
         assertEquals(401, api.login(LoginRequest("admin@example.test", "wrong")).code())
         assertEquals(403, api.login(LoginRequest("guest@example.test", PASSWORD)).code())
@@ -99,13 +103,13 @@ class MockSessionFlowTest {
                 waitForText("Sign in")
                 compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
                 waitForText("Enter your password")
-                field("Work email", "staff@example.test")
+                field("Work email", "staff1@example.test")
                 field("Password", PASSWORD)
                 compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
                 waitForText("Today")
 
                 runBlocking(Dispatchers.IO) {
-                    graph.sessionManager().save(StoredSession("rejected", Long.MAX_VALUE, SessionRole.STAFF))
+                    graph.sessionManager().save(StoredSession("rejected", Long.MAX_VALUE, SessionRole.STAFF, "rejected", "staff1"))
                     val response = graph.bookingRepository().getBooking("booking-001")
                     assertEquals(401, response.code())
                     response.errorBody()?.close()

@@ -54,6 +54,7 @@ class DefaultSessionRepository @Inject constructor(
         val body = response.body() ?: return SignInResult.SERVER_ERROR
         val role = SessionRole.entries.firstOrNull { it.name == body.user?.role }
             ?: return SignInResult.FORBIDDEN_ROLE
+        val userId = body.user?.id?.takeIf(String::isNotBlank) ?: return SignInResult.SERVER_ERROR
         val token = body.accessToken?.takeIf { it.isNotBlank() && it.none(Char::isWhitespace) }
             ?: return SignInResult.SERVER_ERROR
         val seconds = body.expiresInSeconds ?: return SignInResult.SERVER_ERROR
@@ -64,7 +65,7 @@ class DefaultSessionRepository @Inject constructor(
                 val scope = MessageDigest.getInstance("SHA-256")
                     .digest(email.trim().lowercase().encodeToByteArray())
                     .joinToString("") { "%02x".format(it) }
-                sessions.save(StoredSession(token, now + seconds * 1000, role, scope))
+                sessions.save(StoredSession(token, now + seconds * 1000, role, scope, userId))
                 SignInResult.SUCCESS
             } catch (_: Exception) {
                 SignInResult.STORAGE_ERROR

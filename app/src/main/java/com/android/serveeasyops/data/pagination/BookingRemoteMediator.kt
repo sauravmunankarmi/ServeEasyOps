@@ -5,6 +5,8 @@ import androidx.paging.LoadType
 import androidx.paging.PagingState
 import androidx.paging.RemoteMediator
 import androidx.room.withTransaction
+import com.android.serveeasyops.data.local.StoredSession
+import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.local.BookingPreferences
 import com.android.serveeasyops.data.local.booking.BookingDatabase
 import com.android.serveeasyops.data.local.booking.BookingEntity
@@ -28,6 +30,8 @@ internal class BookingRemoteMediator(
     private val database: BookingDatabase,
     private val preferences: BookingPreferences,
     private val sync: Mutex,
+    private val owner: StoredSession? = null,
+    private val sessions: SessionManager? = null,
 ) : RemoteMediator<Int, BookingEntity>() {
     private val dao = database.bookingDao()
 
@@ -48,6 +52,7 @@ internal class BookingRemoteMediator(
                 from = query.fromInclusive?.let { Instant.ofEpochMilli(it).toString() },
                 to = query.toExclusive?.let { Instant.ofEpochMilli(it).toString() },
                 customerQuery = query.customerQuery.ifEmpty { null },
+                expectedSession = owner,
             )
             if (!response.isSuccessful) {
                 response.errorBody()?.close()
@@ -64,12 +69,15 @@ internal class BookingRemoteMediator(
                 item.toSummary().toEntity(item.revision)
             }
             database.withTransaction {
+                if (sessions != null && sessions.activeSession.value !== owner) return@withTransaction
                 if (loadType == LoadType.REFRESH) dao.clearQueryEntries(query.key)
                 dao.mergeSummaries(bookings)
                 dao.upsertPageKey(BookingPageKey(query.key, nextPage))
                 dao.upsertQueryEntries(bookings.map { BookingQueryEntry(query.key, it.id) })
             }
-            if (loadType == LoadType.REFRESH) preferences.recordSuccessfulRefresh(Instant.now())
+            if (loadType == LoadType.REFRESH && (sessions == null || sessions.activeSession.value === owner)) {
+                preferences.recordSuccessfulRefresh(Instant.now(), owner?.accountScope)
+            }
             MediatorResult.Success(endOfPaginationReached = nextPage == null)
         } catch (cancelled: CancellationException) {
             throw cancelled

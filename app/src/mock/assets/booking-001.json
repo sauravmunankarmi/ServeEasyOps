@@ -19,5 +19,6 @@
       "status": "CONFIRMED",
       "timestamp": "2026-11-30T09:00:00Z"
     }
-  ]
+  ],
+  "assigned_staff_id": "staff1"
 }

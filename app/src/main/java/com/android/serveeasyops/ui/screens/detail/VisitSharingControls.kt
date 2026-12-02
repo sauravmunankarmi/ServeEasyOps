@@ -32,7 +32,8 @@ internal data class SharingControls(
 )
 
 @Composable
-internal fun rememberVisitSharing(controller: VisitSharingController, booking: Booking?): SharingControls {
+internal fun rememberVisitSharing(controller: VisitSharingController, booking: Booking?): SharingControls? {
+    if (!controller.canShare(booking?.assignedStaffId)) return null
     val location = rememberMapLocation()
     val active by controller.active.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -73,7 +74,7 @@ internal fun rememberVisitSharing(controller: VisitSharingController, booking: B
         }
         pending = false
         requestAccess = false
-        controller.start(booking.id, booking.customer)
+        controller.start(booking.id, booking.customer, booking.assignedStaffId)
     }
 
     return SharingControls(active, { explicit ->

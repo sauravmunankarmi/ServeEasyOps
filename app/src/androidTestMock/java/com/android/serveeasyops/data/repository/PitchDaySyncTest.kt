@@ -71,7 +71,7 @@ class PitchDaySyncTest {
         val expected = listOf("pitch-nisha", "pitch-mira", "pitch-asha", "pitch-rohan")
         val counts = mapOf(BookingStatus.PENDING to 2, BookingStatus.CONFIRMED to 1, BookingStatus.IN_PROGRESS to 1)
         try {
-            assertEquals(SignInResult.SUCCESS, sessions.signIn("staff@example.test", "MockPass123!"))
+            assertEquals(SignInResult.SUCCESS, sessions.signIn("admin@example.test", "MockPass123!"))
             withDatabase(name) { database ->
                 repository = BookingRepository(api, database, preferences)
                 assertFalse(repository.observeDaySchedule(date, zone).first().complete)
