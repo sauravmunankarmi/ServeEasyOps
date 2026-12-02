@@ -25,10 +25,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.android.serveeasyops.data.remote.dto.StatusChangeRequest
+import kotlinx.coroutines.flow.first
 import retrofit2.HttpException
 import retrofit2.Response
 
@@ -40,6 +45,7 @@ class BookingRepository @Inject constructor(
 ) {
     private val dao = database.bookingDao()
     private val pageSync = Mutex()
+    private val statusChanges = MutableStateFlow(0L)
 
     val lastSuccessfulRefresh = preferences.lastSuccessfulRefresh
 
@@ -92,18 +98,37 @@ class BookingRepository @Inject constructor(
         preferences.recordSuccessfulRefresh(Instant.now())
     }
 
-    suspend fun getBooking(id: String): Response<BookingResponse> {
+    suspend fun getBooking(id: String): Response<BookingResponse> = pageSync.withLock {
         val response = api.getBooking(id)
+        saveDetail(id, response)
+        response
+    }
+
+    suspend fun changeStatus(id: String, target: BookingStatus, revision: Long): Response<BookingResponse> =
+        pageSync.withLock {
+            val current = requireNotNull(observeBooking(id).first())
+            require(current.status.canTransitionTo(target))
+            val response = api.changeStatus(id, StatusChangeRequest(target.toWireValue(), revision))
+            saveDetail(id, response)
+            if (response.isSuccessful) statusChanges.value++
+            response
+        }
+
+    private suspend fun saveDetail(id: String, response: Response<BookingResponse>) {
         if (response.isSuccessful) {
             val booking = requireNotNull(response.body()).toDomain()
             require(booking.id == id)
             dao.upsertBookingWithHistory(booking.toEntity(), booking.history.map { it.toEntity(id) })
         }
-        return response
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun pagedBookings(filters: BookingFilters = BookingFilters()): Flow<PagingData<Booking>> =
+        if (filters.status == null) pages(filters) else statusChanges.flatMapLatest { pages(filters) }
+
+    // Changing status can shift remote page boundaries for a status-filtered query.
     @OptIn(ExperimentalPagingApi::class)
-    fun pagedBookings(filters: BookingFilters = BookingFilters()): Flow<PagingData<Booking>> {
+    private fun pages(filters: BookingFilters): Flow<PagingData<Booking>> {
         val query = BookingPageQuery(filters)
         return Pager(
             config = PagingConfig(pageSize = 20, enablePlaceholders = false),

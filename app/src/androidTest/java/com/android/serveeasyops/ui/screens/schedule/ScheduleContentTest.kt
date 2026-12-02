@@ -35,7 +35,7 @@ class ScheduleContentTest {
         )
         compose.setContent {
             val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalDensity provides Density(density, 1.8f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
                 ServeEasyOpsTheme(darkTheme = true) {
                     Column(Modifier.width(340.dp)) {
                         TodaySummary(TodayCounts(2, 1, 1), onStatusSelected = { selectedStatus = it })
@@ -49,7 +49,7 @@ class ScheduleContentTest {
         compose.onNode(hasClickAction() and hasText("Confirmed") and hasText("1")).assertIsDisplayed()
         compose.onNode(hasClickAction() and hasText("In progress") and hasText("1")).performClick()
         compose.onNodeWithText("Kitchen deep clean").assertIsDisplayed()
-        compose.onNodeWithText("10:30 · Pending").assertIsDisplayed()
+        compose.onNode(hasText("10:30") and hasText("Pending") and hasClickAction()).assertIsDisplayed()
         compose.onNode(hasText("Mira Shrestha") and hasClickAction()).performClick()
         compose.runOnIdle {
             assertEquals(BookingStatus.IN_PROGRESS, selectedStatus)

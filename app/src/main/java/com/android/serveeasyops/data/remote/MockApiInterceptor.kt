@@ -3,6 +3,8 @@ package com.android.serveeasyops.data.remote
 import android.content.Context
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.validation.isValidWorkEmail
+import java.time.Clock
+import com.android.serveeasyops.domain.model.BookingStatus
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
@@ -14,8 +16,12 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 
-class MockApiInterceptor(context: Context) : Interceptor {
-    private val bookings = MockBookings(context.assets, BuildConfig.USE_PITCH_BOOKINGS)
+class MockApiInterceptor internal constructor(context: Context, private val bookings: MockBookings) : Interceptor {
+    constructor(context: Context, clock: Clock) : this(context, MockBookings(
+        context.assets, BuildConfig.USE_PITCH_BOOKINGS,
+        context.getSharedPreferences(if (BuildConfig.USE_PITCH_BOOKINGS) "pitch_server" else "contract_server", Context.MODE_PRIVATE),
+        clock,
+    ))
     private val accounts by lazy {
         context.assets.open("mock-accounts.json").bufferedReader().use { reader ->
             JsonParser.parseReader(reader).asJsonArray.map { entry ->
@@ -46,18 +52,40 @@ class MockApiInterceptor(context: Context) : Interceptor {
                 if (detail == null) errorResponse(request, 404, "booking_not_found")
                 else response(request, 200, detail.toString())
             }
+            request.method == "PATCH" && segments.size == 4 &&
+                segments.take(2) == listOf("admin", "bookings") && segments.last() == "status" ->
+                authorized(request) { changeStatus(request, segments[2]) }
             else -> errorResponse(request, 404, "route_not_found")
         }
     }
 
-    private fun login(request: Request): Response {
+    private fun readJson(request: Request): JsonObject? {
         val buffer = Buffer()
         request.body?.writeTo(buffer)
-        val json = try {
+        return try {
             JsonParser.parseString(buffer.readUtf8()).takeIf { it.isJsonObject }?.asJsonObject
         } catch (_: JsonParseException) {
             null
         }
+    }
+
+    private fun changeStatus(request: Request, id: String): Response {
+        val json = readJson(request)
+        val target = BookingStatus.entries.find { it.toWireValue() == json?.string("status") }
+        val revision = json?.get("expected_revision")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+            ?.asString?.toLongOrNull()
+        if (target == null || revision == null) return errorResponse(request, 400, "invalid_status_change")
+        val (code, updated) = bookings.changeStatus(id, target, revision)
+        return when (code) {
+            200 -> response(request, 200, updated.toString())
+            404 -> errorResponse(request, 404, "booking_not_found")
+            409 -> errorResponse(request, 409, "status_conflict")
+            else -> errorResponse(request, 500, "storage_error")
+        }
+    }
+
+    private fun login(request: Request): Response {
+        val json = readJson(request)
         val email = json?.string("email")?.trim()
         val password = json?.string("password")
         if (email == null || !isValidWorkEmail(email) || password.isNullOrBlank()) {
@@ -98,6 +126,8 @@ class MockApiInterceptor(context: Context) : Interceptor {
                 400 -> "Bad Request"
                 401 -> "Unauthorized"
                 403 -> "Forbidden"
+                409 -> "Conflict"
+                500 -> "Internal Server Error"
                 else -> "Not Found"
             })
             .body(body.toResponseBody("application/json".toMediaType()))

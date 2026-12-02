@@ -1,5 +1,10 @@
 package com.android.serveeasyops.ui.screens.login
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -41,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.serveeasyops.R
 import com.android.serveeasyops.data.repository.SignInResult
+import com.android.serveeasyops.ui.theme.LocalDaybook
 import com.android.serveeasyops.ui.theme.OpsLayout
 import com.android.serveeasyops.ui.theme.ServeEasyOpsTheme
 
@@ -76,22 +86,21 @@ fun LoginScreen(
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
         focusedContainerColor = MaterialTheme.colorScheme.surface,
         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
         errorContainerColor = MaterialTheme.colorScheme.surface,
     )
     Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = OpsLayout.screenPadding, vertical = OpsLayout.sectionGap * 2),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        BrandPanel()
         Column(
-            Modifier.widthIn(max = OpsLayout.formMaxWidth).fillMaxWidth(),
+            Modifier.widthIn(max = OpsLayout.formMaxWidth).fillMaxWidth().padding(horizontal = OpsLayout.screenPadding, vertical = OpsLayout.sectionGap),
             verticalArrangement = Arrangement.spacedBy(OpsLayout.sectionGap),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(OpsLayout.labelGap)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge)
                 Text(stringResource(R.string.login_sign_in), style = MaterialTheme.typography.headlineMedium)
             }
             Column(verticalArrangement = Arrangement.spacedBy(OpsLayout.elementGap)) {
@@ -155,6 +164,34 @@ fun LoginScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BrandPanel() {
+    val colors = LocalDaybook.current
+    val compact = LocalConfiguration.current.screenHeightDp < 480 || LocalDensity.current.fontScale >= 1.6f
+    BoxWithConstraints(
+        Modifier.widthIn(max = OpsLayout.formMaxWidth).fillMaxWidth().background(colors.ticket),
+    ) {
+        if (!compact && maxWidth >= 280.dp) {
+            Image(
+                painterResource(R.drawable.brand_dial), null,
+                Modifier.height(188.dp).align(Alignment.CenterEnd),
+                contentScale = ContentScale.FillHeight,
+                colorFilter = ColorFilter.tint(colors.accent),
+            )
+        }
+        Column(
+            Modifier.padding(OpsLayout.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 32.dp),
+        ) {
+            Icon(painterResource(R.drawable.brand_mark), null, Modifier.size(36.dp), tint = colors.accent)
+            Text(
+                stringResource(if (compact) R.string.app_name else R.string.brand_wordmark),
+                color = colors.onTicket, style = MaterialTheme.typography.headlineMedium,
+            )
         }
     }
 }

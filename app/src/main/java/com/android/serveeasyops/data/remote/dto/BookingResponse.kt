@@ -17,6 +17,12 @@ data class BookingResponse(
     @SerializedName("notes") val notes: String?,
     @SerializedName("status") val status: String?,
     @SerializedName("history") val history: List<BookingHistoryResponse?>?,
+    @SerializedName("revision") val revision: Long? = null,
+)
+
+data class StatusChangeRequest(
+    @SerializedName("status") val status: String,
+    @SerializedName("expected_revision") val expectedRevision: Long,
 )
 
 data class BookingHistoryResponse(

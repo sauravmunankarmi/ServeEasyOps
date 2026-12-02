@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -60,8 +61,8 @@ class MockSessionFlowTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 waitForText("Sign in")
                 compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
-                waitForText("Enter your work email.")
-                waitForText("Enter your password.")
+                waitForText("Enter a valid work email")
+                waitForText("Enter your password")
 
                 field("Work email", "guest@example.test")
                 field("Password", PASSWORD)
@@ -93,10 +94,11 @@ class MockSessionFlowTest {
             }
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitForText("Today")
+                compose.onNodeWithContentDescription("More options").performClick()
                 compose.onNodeWithText("Sign out").performClick()
                 waitForText("Sign in")
                 compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
-                waitForText("Enter your password.")
+                waitForText("Enter your password")
                 field("Work email", "staff@example.test")
                 field("Password", PASSWORD)
                 compose.onNode(hasText("Sign in") and hasClickAction()).performClick()

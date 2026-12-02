@@ -10,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -23,11 +24,12 @@ object NetworkModule {
     fun provideOkHttpClient(
         @ApplicationContext context: Context,
         sessionAuth: SessionAuthInterceptor,
+        clock: Clock,
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
             addInterceptor(sessionAuth)
             if (BuildConfig.USE_MOCK_API) {
-                addInterceptor(MockApiInterceptor(context))
+                addInterceptor(MockApiInterceptor(context, clock))
             }
         }.build()
 

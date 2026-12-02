@@ -7,6 +7,8 @@ import com.android.serveeasyops.data.remote.dto.LoginResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import com.android.serveeasyops.data.remote.dto.StatusChangeRequest
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Query
 import retrofit2.http.Path
@@ -25,6 +27,13 @@ interface ApiService {
         @Query("q") customerQuery: String? = null,
         @Tag requiresSession: RequiresSession = RequiresSession,
     ): Response<BookingPageResponse>
+
+    @PATCH("admin/bookings/{id}/status")
+    suspend fun changeStatus(
+        @Path("id") id: String,
+        @Body request: StatusChangeRequest,
+        @Tag requiresSession: RequiresSession = RequiresSession,
+    ): Response<BookingResponse>
 
     @GET("admin/bookings/{id}")
     suspend fun getBooking(

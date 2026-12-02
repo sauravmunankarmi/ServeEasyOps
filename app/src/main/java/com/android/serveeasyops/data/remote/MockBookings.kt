@@ -1,6 +1,8 @@
 package com.android.serveeasyops.data.remote
 
 import android.content.res.AssetManager
+import android.content.SharedPreferences
+import java.time.Clock
 import com.android.serveeasyops.domain.model.BookingStatus
 import com.google.gson.JsonArray
 import com.google.gson.JsonNull
@@ -9,7 +11,12 @@ import com.google.gson.JsonParser
 import java.time.Instant
 import okhttp3.HttpUrl
 
-internal class MockBookings(private val assets: AssetManager, private val pitch: Boolean) {
+internal class MockBookings(
+    private val assets: AssetManager,
+    private val pitch: Boolean,
+    private val changes: SharedPreferences,
+    private val clock: Clock,
+) {
     private val pageSize = if (pitch) 2 else 3
 
     private val ordered by lazy {
@@ -21,12 +28,40 @@ internal class MockBookings(private val assets: AssetManager, private val pitch:
             JsonParser.parseReader(it).asJsonArray.map { item -> item.asJsonObject }
         }
         (first + extra)
-            .map { BookingFixture(it, Instant.parse(it["slot"].asString), it["id"].asString) }
+            .map { seed ->
+                val id = seed["id"].asString
+                val saved = changes.getString(id, null)?.let { JsonParser.parseString(it).asJsonObject }
+                val json = saved ?: seed.apply { addProperty("revision", 1L) }
+                BookingFixture(json, Instant.parse(json["slot"].asString), id)
+            }
             .sortedWith(compareBy({ it.slot }, { it.id }))
     }
 
-    fun detail(id: String): JsonObject? = ordered.firstOrNull { it.id == id }?.json
+    @Synchronized
+    fun detail(id: String): JsonObject? = ordered.firstOrNull { it.id == id }?.json?.deepCopy()
 
+    @Synchronized
+    fun changeStatus(id: String, target: BookingStatus, expectedRevision: Long): Pair<Int, JsonObject?> {
+        val record = ordered.firstOrNull { it.id == id } ?: return 404 to null
+        val revision = record.json["revision"].asLong
+        val current = BookingStatus.fromWireValue(record.json["status"].asString)
+        if (revision != expectedRevision || !current.canTransitionTo(target)) return 409 to null
+
+        val updated = record.json.deepCopy().apply {
+            addProperty("status", target.toWireValue())
+            addProperty("revision", revision + 1)
+            getAsJsonArray("history").add(JsonObject().apply {
+                addProperty("id", "status-${revision + 1}")
+                addProperty("status", target.toWireValue())
+                addProperty("timestamp", clock.instant().toString())
+            })
+        }
+        if (!changes.edit().putString(id, updated.toString()).commit()) return 500 to null
+        record.json = updated
+        return 200 to updated.deepCopy()
+    }
+
+    @Synchronized
     fun page(url: HttpUrl): JsonObject? {
         val pageText = url.queryParameter("page")
         val page = if (pageText == null) 1 else pageText.toIntOrNull() ?: return null
@@ -63,6 +98,6 @@ internal class MockBookings(private val assets: AssetManager, private val pitch:
         }
     }
 
-    private data class BookingFixture(val json: JsonObject, val slot: Instant, val id: String)
+    private data class BookingFixture(var json: JsonObject, val slot: Instant, val id: String)
 
 }

@@ -1,33 +1,26 @@
 package com.android.serveeasyops.ui.screens.schedule
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.serveeasyops.ui.theme.ServeEasyOpsTheme
 import com.android.serveeasyops.R
-import com.android.serveeasyops.di.pitchClock
 import com.android.serveeasyops.domain.model.Booking
 import com.android.serveeasyops.domain.model.BookingStatus
-import com.android.serveeasyops.ui.theme.OpsLayout
-import com.android.serveeasyops.ui.theme.ServeEasyOpsTheme
+import com.android.serveeasyops.ui.theme.LocalDaybook
 import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @StringRes
 internal fun BookingStatus.labelId(): Int = when (this) {
@@ -39,71 +32,57 @@ internal fun BookingStatus.labelId(): Int = when (this) {
 }
 
 @Composable
+internal fun StatusBadge(status: BookingStatus, modifier: Modifier = Modifier) {
+    val colors = LocalDaybook.current.badges.getValue(status)
+    val glyph = when (status) {
+        BookingStatus.PENDING -> R.drawable.ic_clock
+        BookingStatus.CONFIRMED -> R.drawable.ic_calendar_check
+        BookingStatus.IN_PROGRESS -> R.drawable.ic_play
+        BookingStatus.COMPLETED -> R.drawable.ic_check
+        BookingStatus.CANCELLED -> R.drawable.ic_close
+    }
+    Row(
+        modifier.background(colors.fill, CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(painterResource(glyph), null, Modifier.size(13.dp), tint = colors.ink)
+        Text(stringResource(status.labelId()), color = colors.ink, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
 internal fun VisitRow(
     booking: Booking,
     formatLocalSlot: (Instant) -> String,
-    onOpen: ((String) -> Unit)?,
+    onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val largeType = LocalDensity.current.fontScale >= 1.35f
-    val colors = MaterialTheme.colorScheme
-    val status = stringResource(booking.status.labelId())
-    val time = formatLocalSlot(booking.slot)
-    val action = if (onOpen == null) Modifier else Modifier.clickable(role = Role.Button) { onOpen(booking.id) }
-
-    Column(modifier) {
-        ListItem(
-            modifier = action.heightIn(min = OpsLayout.touchTarget).flushListItem(),
-            headlineContent = { Text(booking.customer, style = MaterialTheme.typography.titleMedium) },
-            leadingContent = if (largeType) null else {{ Text(time) }},
-            supportingContent = {
-                Column {
-                    Text(booking.service)
-                    if (largeType) Text("$time · $status")
-                }
-            },
-            trailingContent = if (largeType) null else {{ Text(status, style = MaterialTheme.typography.labelLarge) }},
-            colors = ListItemDefaults.colors(
-                containerColor = colors.background,
-                headlineColor = colors.onSurface,
-                supportingColor = colors.onSurfaceVariant,
-                leadingIconColor = colors.onSurfaceVariant,
-                trailingIconColor = colors.onSurface,
-            ),
+    val scale = LocalDensity.current.fontScale
+    Row(
+        modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(booking.id) }
+            .heightIn(min = 64.dp).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            formatLocalSlot(booking.slot), Modifier.width((54 * scale.coerceAtLeast(1f)).dp),
+            style = MaterialTheme.typography.titleMedium,
         )
-        HorizontalDivider(color = colors.outline)
-    }
-}
-
-// The Material 3 ListItem in this build has a fixed 16 dp inset on both sides.
-private fun Modifier.flushListItem() = layout { measurable, constraints ->
-    if (!constraints.hasBoundedWidth) {
-        val placeable = measurable.measure(constraints)
-        return@layout layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-    }
-    val inset = 16.dp.roundToPx()
-    val placeable = measurable.measure(constraints.copy(
-        minWidth = constraints.minWidth + inset * 2,
-        maxWidth = constraints.maxWidth + inset * 2,
-    ))
-    layout(placeable.width - inset * 2, placeable.height) { placeable.placeRelative(-inset, 0) }
-}
-
-@PreviewLightDark
-@Preview(name = "Large text", fontScale = 1.8f, widthDp = 360)
-@Composable
-private fun PendingVisitPreview() {
-    ServeEasyOpsTheme {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            val formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()).withZone(pitchClock.zone)
-            VisitRow(
-                booking = Booking(
-                    "pitch-mira", "Mira Shrestha", "Kitchen deep clean", Instant.parse("2026-12-02T04:45:00Z"),
-                    "18 Lazimpat Road", 27.7217, 85.3207, "", BookingStatus.PENDING, emptyList(),
-                ),
-                formatLocalSlot = formatter::format,
-                onOpen = {},
-            )
+        Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(booking.customer, style = MaterialTheme.typography.titleMedium)
+            Text(booking.service, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (scale >= 1.35f) StatusBadge(booking.status)
         }
+        if (scale < 1.35f) StatusBadge(booking.status)
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Preview(widthDp = 360)
+@Preview(widthDp = 360, fontScale = 2f)
+@Composable
+private fun MiraVisitPreview() = ServeEasyOpsTheme {
+    val mira = Booking("pitch-mira", "Mira Shrestha", "Kitchen deep clean", Instant.parse("2026-12-02T04:45:00Z"),
+        "18 Lazimpat Road, Kathmandu", 27.7217, 85.3207, "", BookingStatus.PENDING, emptyList())
+    VisitRow(mira, { "10:30" }, {})
 }
