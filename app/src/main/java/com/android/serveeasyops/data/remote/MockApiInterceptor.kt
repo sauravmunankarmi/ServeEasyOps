@@ -3,6 +3,8 @@ package com.android.serveeasyops.data.remote
 import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
+import com.android.serveeasyops.data.push.BookingPush
+import com.android.serveeasyops.data.push.MockDeviceRegistry
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.validation.isValidWorkEmail
 import java.time.Clock
@@ -25,6 +27,7 @@ class MockApiInterceptor internal constructor(
     internal val bookings: MockBookings,
     internal val controls: MockNetworkControls = MockNetworkControls(),
 ) : Interceptor {
+    private val devices = MockDeviceRegistry(context)
     private val services = MockServices(context.getSharedPreferences("mock_services", Context.MODE_PRIVATE))
     private val locationReports = ArrayDeque<AcceptedLocation>()
     constructor(context: Context, clock: Clock) : this(
@@ -57,6 +60,7 @@ class MockApiInterceptor internal constructor(
         val segments = request.url.pathSegments
         val bookingRoute = request.method == "GET" && segments.take(2) == listOf("admin", "bookings")
         return when {
+            segments.firstOrNull() == "devices" -> authorized(request) { device(request, segments, it) }
             request.method == "POST" && segments == listOf("staff", "location") ->
                 authorized(request) { reportLocation(request, it) }
             segments.firstOrNull() == "services" -> authorized(request) { catalogue(request, segments, it) }
@@ -76,6 +80,22 @@ class MockApiInterceptor internal constructor(
                 authorized(request) { account -> changeStatus(request, segments[2], account) }
             else -> errorResponse(request, 404, "route_not_found")
         }
+    }
+
+    private fun device(request: Request, segments: List<String>, account: MockAccount): Response {
+        val accepted = when {
+            request.method == "POST" && segments.size == 1 -> {
+                val body = readJson(request)
+                val id = body?.string("installation_id")?.takeIf(BookingPush::validId)
+                val token = body?.string("token")?.takeIf { it.length in 1..4096 && it.none(Char::isWhitespace) }
+                if (id == null || token == null) return errorResponse(request, 400, "invalid_device")
+                devices.register(id, account.id, token)
+            }
+            request.method == "DELETE" && segments.size == 2 && BookingPush.validId(segments[1]) ->
+                devices.remove(segments[1], account.id)
+            else -> return errorResponse(request, 404, "route_not_found")
+        }
+        return if (accepted) response(request, 200, "{}") else errorResponse(request, 500, "device_storage_error")
     }
 
     private fun reportLocation(request: Request, account: MockAccount): Response {

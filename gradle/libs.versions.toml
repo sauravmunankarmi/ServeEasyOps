@@ -21,8 +21,11 @@ datastore = "1.2.1"
 work = "2.11.2"
 mapsCompose = "6.4.0"
 playServicesLocation = "21.3.0"
+firebaseBom = "35.2.0"
 
 [libraries]
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }

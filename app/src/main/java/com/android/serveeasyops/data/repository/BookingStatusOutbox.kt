@@ -86,6 +86,19 @@ internal class BookingStatusOutbox(
         }
     }
 
+    suspend fun reconcileCancellation(id: String, owner: StoredSession) = drainLock.withLock {
+        val account = owner.accountScope ?: return@withLock
+        if (sessions?.activeSession?.value !== owner) return@withLock
+        database.withTransaction {
+            if (bookings.booking(id)?.status != BookingStatus.CANCELLED.toWireValue()) return@withTransaction
+            val change = queue.forBooking(id, account).firstOrNull() ?: return@withTransaction
+            val issue = if (change.target == BookingStatus.CONFIRMED.toWireValue()) {
+                SyncIssue.CUSTOMER_CANCELLED_CONFIRMATION
+            } else SyncIssue.CONFLICT
+            reject(change, snapshot = null, issue = issue)
+        }
+    }
+
     private suspend fun send(change: PendingBookingChange, session: StoredSession): SyncResult {
         if (change.awaitingConflictDetail) return recoverConflict(change, session)
         val response = api.changeStatus(

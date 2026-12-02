@@ -1,6 +1,12 @@
 package com.android.serveeasyops
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.android.serveeasyops.navigation.BookingLink
+import com.android.serveeasyops.navigation.bookingLink
+import com.android.serveeasyops.ui.screens.schedule.BookingAlertsSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,8 +42,30 @@ class MainActivity : ComponentActivity() {
     private val allBookingsViewModel: AllBookingsViewModel by viewModels()
     private val bookingDetailViewModel: BookingDetailViewModel by viewModels()
 
+    private var pendingLink by mutableStateOf<BookingLink?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        bookingLink(intent)?.let { pendingLink = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingLink?.let {
+            outState.putBoolean("pending_booking_link", true)
+            outState.putString("pending_booking_id", it.id)
+            outState.putString("pending_booking_recipient", it.recipient)
+        }
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingLink = if (savedInstanceState == null) bookingLink(intent)
+        else if (savedInstanceState.getBoolean("pending_booking_link")) BookingLink(
+            savedInstanceState.getString("pending_booking_id"),
+            savedInstanceState.getString("pending_booking_recipient"),
+        ) else null
         enableEdgeToEdge()
         setContent {
             ServeEasyOpsTheme {
@@ -52,10 +80,19 @@ class MainActivity : ComponentActivity() {
                     AppNavigation(
                         session = session,
                         todayContent = {
-                            val catalogue = (application as ServeEasyOpsApplication).catalogueHost
+                            val app = application as ServeEasyOpsApplication
+                            val catalogue = app.catalogueHost
+                            val link = pendingLink
+                            val request = if (link?.recipient != null &&
+                                link.recipient != app.sessions.activeSession.value?.userId
+                            ) BookingLink(null, link.recipient) else link
+                            val alerts = BookingAlertsSettings()
                             ScheduleRoute(
                                 todayViewModel, allBookingsViewModel, bookingDetailViewModel,
                                 onSignOut = sessionViewModel::signOut,
+                                bookingLink = request,
+                                onLinkHandled = { if (pendingLink === link) pendingLink = null },
+                                onBookingAlerts = alerts,
                                 onOpenCatalogue = if (catalogue.enabled) ({ catalogue.open(this@MainActivity) }) else null,
                             )
                         },

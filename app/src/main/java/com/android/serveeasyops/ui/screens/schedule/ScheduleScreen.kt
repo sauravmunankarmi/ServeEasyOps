@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.android.serveeasyops.R
+import com.android.serveeasyops.navigation.BookingLink
 import com.android.serveeasyops.ui.screens.detail.BookingDetailRoute
 import com.android.serveeasyops.ui.screens.detail.BookingDetailViewModel
 import com.android.serveeasyops.ui.screens.map.VisitMapRoute
@@ -32,7 +33,9 @@ import com.android.serveeasyops.ui.theme.OpsLayout
 @Composable
 internal fun ScheduleRoute(
     today: TodayViewModel, all: AllBookingsViewModel, detail: BookingDetailViewModel,
-    onOpenCatalogue: (() -> Unit)? = null, onSignOut: () -> Unit,
+    onOpenCatalogue: (() -> Unit)? = null,
+    bookingLink: BookingLink? = null, onLinkHandled: () -> Unit = {},
+    onBookingAlerts: (() -> Unit)? = null, onSignOut: () -> Unit,
 ) {
     val state by today.uiState.collectAsStateWithLifecycle()
     val query by all.query.collectAsStateWithLifecycle()
@@ -47,6 +50,18 @@ internal fun ScheduleRoute(
     val snackbar = remember { SnackbarHostState() }
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     val tabFocus = remember { FocusRequester() }
+    var unavailableLink by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(bookingLink) {
+        if (bookingLink != null) {
+            allTab = false
+            mapOpen = false
+            menu = false
+            source = null
+            selectedId = bookingLink.id
+            unavailableLink = bookingLink.id == null
+            onLinkHandled()
+        }
+    }
     if (mapOpen) {
         VisitMapRoute(state, detail, onRetryDay = today::refreshDay) { mapOpen = false }
         return
@@ -98,6 +113,12 @@ internal fun ScheduleRoute(
                                 menu = false
                             })
                         }
+                        if (onBookingAlerts != null) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.booking_alerts)) }, onClick = {
+                                menu = false
+                                onBookingAlerts()
+                            })
+                        }
                         DropdownMenuItem(text = { Text(stringResource(R.string.session_sign_out)) },
                             onClick = { menu = false; onSignOut() })
                     }
@@ -133,6 +154,16 @@ internal fun ScheduleRoute(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    if (unavailableLink) {
+        AlertDialog(
+            onDismissRequest = { unavailableLink = false },
+            title = { Text(stringResource(R.string.booking_unavailable)) },
+            text = { Text(stringResource(R.string.booking_unavailable_for_account)) },
+            confirmButton = {
+                TextButton(onClick = { unavailableLink = false }) { Text(stringResource(R.string.back_schedule)) }
+            },
+        )
     }
     selectedId?.let { id -> BookingDetailRoute(id, state.zone, detail) { selectedId = null } }
 }

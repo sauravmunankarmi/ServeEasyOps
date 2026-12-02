@@ -210,11 +210,31 @@ class BookingRepository internal constructor(
 
     internal suspend fun applyLiveEvent(payload: String, session: StoredSession? = sessions?.activeSession?.value): Boolean {
         val snapshot = decodeLiveBooking(payload) ?: return false
-        return pageSync.withLock {
+        return applyRemoteBooking(snapshot, session)
+    }
+
+    internal suspend fun applyRemoteBooking(
+        snapshot: RemoteBookingSnapshot, session: StoredSession?, repairEqualRevision: Boolean = false,
+    ): Boolean =
+        pageSync.withLock {
             if (!isCurrent(session) || !canRead(session, snapshot.booking.assignedStaffId)) return@withLock false
             database.withTransaction {
-                mergeRemoteSnapshot(snapshot, keysFor(session))
+                val keys = keysFor(session)
+                if (!isCurrent(session)) return@withTransaction false
+                mergeRemoteSnapshot(snapshot, keys, repairingCache = repairEqualRevision)
             }
+        }
+
+    internal suspend fun withCurrentRevision(id: String, revision: Long, action: () -> Unit) {
+        pageSync.withLock {
+            if (dao.booking(id)?.revision == revision) action()
+        }
+    }
+
+    internal suspend fun reconcilePushCancellation(id: String, owner: StoredSession) {
+        if (isCurrent(owner)) {
+            outbox.reconcileCancellation(id, owner)
+            statusChanges.value++
         }
     }
 

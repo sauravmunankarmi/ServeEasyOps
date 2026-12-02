@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.android.serveeasyops.ServeEasyOpsApplication
+import com.android.serveeasyops.data.push.MockDeviceRegistry
 import com.android.serveeasyops.di.MockTestEntryPoint
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.domain.model.BookingStatus
@@ -32,6 +34,22 @@ class MockSyncControlsReceiver : BroadcastReceiver() {
                     }
                     "lose-reply" -> true.also { mock.controls.loseNextReply(booking) }
                     "cancel-on-server" -> mock.cancelAsCustomer(booking)
+                    "inspect-devices" -> true.also {
+                        val app = context.applicationContext as ServeEasyOpsApplication
+                        pending.resultData = MockDeviceRegistry(context).summary(app.devices.installationId)
+                    }
+                    "push-seed-new", "push-seed-cancel" -> {
+                        val updated = if (!BuildConfig.USE_PITCH_BOOKINGS) null
+                        else if (mode == "push-seed-new") mock.bookings.createSana()
+                        else mock.bookings.changeFromServer(booking, BookingStatus.CANCELLED)
+                        if (updated != null) {
+                            val event = updated.getAsJsonArray("history").last().asJsonObject
+                            pending.resultData = "booking_id=${updated["id"].asString} " +
+                                "revision=${updated["revision"].asLong} event_id=${event["id"].asString} " +
+                                "assigned_staff_id=${updated["assigned_staff_id"].asString}"
+                        }
+                        updated != null
+                    }
                     "emit-new" -> graph.mockBookingSocket().emitNewBooking()
                     "emit-status" -> {
                         val target = intent.getStringExtra("status") ?: "CANCELLED"

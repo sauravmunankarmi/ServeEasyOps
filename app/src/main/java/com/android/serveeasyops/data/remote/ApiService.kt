@@ -7,6 +7,8 @@ import com.android.serveeasyops.data.remote.dto.LoginRequest
 import com.android.serveeasyops.data.remote.dto.LoginResponse
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
+import com.android.serveeasyops.data.push.DeviceRegistrationBody
 import retrofit2.http.GET
 import com.android.serveeasyops.data.remote.dto.StatusChangeRequest
 import retrofit2.http.PATCH
@@ -18,6 +20,21 @@ import retrofit2.http.PUT
 import com.google.gson.JsonObject
 
 interface ApiService {
+    @POST("devices")
+    suspend fun registerDevice(
+        @Body body: DeviceRegistrationBody,
+        @Tag expectedSession: StoredSession,
+        @Tag auth: RequiresSession = RequiresSession,
+    ): Response<Void>
+
+    @DELETE("devices/{installation}")
+    suspend fun removeDevice(
+        @Path("installation") installation: String,
+        @Tag expectedSession: StoredSession,
+        @Tag auth: RequiresSession = RequiresSession,
+    ): Response<Void>
+
+
     @POST("staff/location")
     suspend fun reportLocation(
         @Body report: StaffLocationReport,

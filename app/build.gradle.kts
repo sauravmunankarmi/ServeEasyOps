@@ -1,5 +1,15 @@
 import java.util.Properties
 
+buildscript {
+    if (providers.gradleProperty("enableFcm").orNull == "true") {
+        repositories {
+            google()
+            mavenCentral()
+        }
+        dependencies { classpath("com.google.gms:google-services:4.6.0") }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,6 +17,9 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
+
+val enableFcm = providers.gradleProperty("enableFcm").orNull == "true"
+if (enableFcm) apply(plugin = "com.google.gms.google-services")
 
 val mapsKey = Properties().apply {
     val local = rootProject.file("local.properties")
@@ -28,6 +41,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["mapsApiKey"] = mapsKey
+        manifestPlaceholders["fcmEnabled"] = enableFcm.toString()
+        buildConfigField("boolean", "FCM_ENABLED", enableFcm.toString())
         buildConfigField("boolean", "HAS_MAPS_KEY", mapsKey.isNotEmpty().toString())
     }
 
@@ -53,6 +68,9 @@ android {
         }
     }
 
+    sourceSets.getByName("main").kotlin.directories.add(
+        if (enableFcm) "src/fcm/java" else "src/noFcm/java",
+    )
     sourceSets.getByName("test").resources.directories.add("src/mock/assets")
     sourceSets.getByName("androidTest").assets.directories.add("schemas")
 
@@ -79,6 +97,10 @@ room {
 }
 
 dependencies {
+    if (enableFcm) {
+        implementation(platform(libs.firebase.bom))
+        implementation(libs.firebase.messaging)
+    }
     implementation(libs.maps.compose)
     implementation(libs.play.services.location)
     debugImplementation("com.android.service_catalogue:flutter_debug:1.0")

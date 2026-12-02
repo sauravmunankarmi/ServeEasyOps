@@ -2,6 +2,7 @@ package com.android.serveeasyops.data.repository
 
 import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.local.StoredSession
+import com.android.serveeasyops.data.push.DeviceRegistration
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.dto.LoginRequest
 import com.android.serveeasyops.domain.model.SessionRole
@@ -26,10 +27,15 @@ interface SessionRepository {
     suspend fun signOut()
 }
 
-class DefaultSessionRepository @Inject constructor(
+class DefaultSessionRepository internal constructor(
     private val api: ApiService,
     private val sessions: SessionManager,
+    private val devices: DeviceRegistration? = null,
 ) : SessionRepository {
+    @Inject constructor(
+        devices: DeviceRegistration, api: ApiService, sessions: SessionManager,
+    ) : this(api, sessions, devices)
+
     override val state = sessions.state
 
     override suspend fun restore() = withContext(Dispatchers.IO) { sessions.restore() }
@@ -73,5 +79,11 @@ class DefaultSessionRepository @Inject constructor(
         }
     }
 
-    override suspend fun signOut() = withContext(Dispatchers.IO) { sessions.signOut() }
+    override suspend fun signOut() = withContext(Dispatchers.IO) {
+        val owner = sessions.currentSession()
+        devices?.revoke(owner)
+        synchronized(sessions) {
+            if (sessions.activeSession.value === owner) sessions.signOut()
+        }
+    }
 }
