@@ -1,6 +1,7 @@
 package com.android.serveeasyops
 
 import android.app.Application
+import com.android.serveeasyops.catalogue.CatalogueHost
 import com.android.serveeasyops.data.local.SessionManager
 import com.android.serveeasyops.data.remote.BookingLiveConnection
 import com.android.serveeasyops.data.repository.BookingRepository
@@ -18,12 +19,14 @@ class ServeEasyOpsApplication : Application() {
     @Inject lateinit var bookings: BookingRepository
     @Inject lateinit var bookingSync: BookingSyncScheduler
     @Inject lateinit var bookingLive: BookingLiveConnection
+    @Inject lateinit var catalogueHost: CatalogueHost
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         scope.launch { bookingLive.followSession() }
+        scope.launch(Dispatchers.Main.immediate) { catalogueHost.followSession() }
         scope.launch {
             sessions.restore()
             sessions.activeSession.collect { session ->

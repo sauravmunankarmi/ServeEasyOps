@@ -51,7 +51,14 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     AppNavigation(
                         session = session,
-                        todayContent = { ScheduleRoute(todayViewModel, allBookingsViewModel, bookingDetailViewModel, sessionViewModel::signOut) },
+                        todayContent = {
+                            val catalogue = (application as ServeEasyOpsApplication).catalogueHost
+                            ScheduleRoute(
+                                todayViewModel, allBookingsViewModel, bookingDetailViewModel,
+                                onSignOut = sessionViewModel::signOut,
+                                onOpenCatalogue = if (catalogue.enabled) ({ catalogue.open(this@MainActivity) }) else null,
+                            )
+                        },
                         modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
                     ) { expired ->
                         LoginRoute(viewModel = loginViewModel, expired = expired)

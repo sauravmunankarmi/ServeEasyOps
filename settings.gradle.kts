@@ -17,6 +17,14 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        maven {
+            url = uri(rootDir.resolve("service_catalogue/build/host/outputs/repo"))
+            content { includeGroup("com.android.service_catalogue") }
+        }
+        maven {
+            url = uri("https://storage.googleapis.com/download.flutter.io")
+            content { includeGroup("io.flutter") }
+        }
         google()
         mavenCentral()
     }

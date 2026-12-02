@@ -1,4 +1,5 @@
 <resources>
+    <string name="service_catalogue">Service catalogue</string>
     <string name="app_name">ServeEasy Ops</string>
     <string name="login_email">Work email</string>
     <string name="login_password">Password</string>

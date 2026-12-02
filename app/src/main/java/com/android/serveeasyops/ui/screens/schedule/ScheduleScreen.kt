@@ -29,7 +29,10 @@ import com.android.serveeasyops.ui.screens.detail.BookingDetailViewModel
 import com.android.serveeasyops.ui.theme.OpsLayout
 
 @Composable
-internal fun ScheduleRoute(today: TodayViewModel, all: AllBookingsViewModel, detail: BookingDetailViewModel, onSignOut: () -> Unit) {
+internal fun ScheduleRoute(
+    today: TodayViewModel, all: AllBookingsViewModel, detail: BookingDetailViewModel,
+    onOpenCatalogue: (() -> Unit)? = null, onSignOut: () -> Unit,
+) {
     val state by today.uiState.collectAsStateWithLifecycle()
     val query by all.query.collectAsStateWithLifecycle()
     LaunchedEffect(state.date) { today.refreshDay() }
@@ -70,6 +73,12 @@ internal fun ScheduleRoute(today: TodayViewModel, all: AllBookingsViewModel, det
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more_options)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (onOpenCatalogue != null) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.service_catalogue)) }, onClick = {
+                                menu = false
+                                onOpenCatalogue()
+                            })
+                        }
                         if (allTab && query.start != null) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.clear_dates)) }, onClick = {
                                 all.setQuery(query.copy(start = null, end = null))
