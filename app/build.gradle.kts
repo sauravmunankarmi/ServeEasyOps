@@ -26,10 +26,22 @@ val enableTelemetry = providers.gradleProperty("enableTelemetry").orNull == "tru
 if (enableFcm || enableTelemetry) apply(plugin = "com.google.gms.google-services")
 if (enableTelemetry) apply(plugin = "com.google.firebase.crashlytics")
 
-val mapsKey = Properties().apply {
+val localProperties = Properties().apply {
     val local = rootProject.file("local.properties")
     if (local.isFile) local.inputStream().use(::load)
-}.getProperty("MAPS_API_KEY").orEmpty().trim()
+}
+val mapsKey = localProperties.getProperty("MAPS_API_KEY").orEmpty().trim()
+val debugSigningKeys = listOf(
+    "MOCK_DEBUG_STORE_FILE",
+    "MOCK_DEBUG_STORE_PASSWORD",
+    "MOCK_DEBUG_KEY_ALIAS",
+    "MOCK_DEBUG_KEY_PASSWORD",
+)
+val missingDebugSigningKeys = debugSigningKeys.filter { localProperties.getProperty(it).isNullOrBlank() }
+val useLocalDebugSigning = missingDebugSigningKeys.size < debugSigningKeys.size
+check(!useLocalDebugSigning || missingDebugSigningKeys.isEmpty()) {
+    "Missing debug signing properties in local.properties: ${missingDebugSigningKeys.joinToString()}"
+}
 
 android {
     namespace = "com.android.serveeasyops"
@@ -83,7 +95,20 @@ android {
     sourceSets.getByName("test").resources.directories.add("src/mock/assets")
     sourceSets.getByName("androidTest").assets.directories.add("schemas")
 
+    signingConfigs {
+        if (useLocalDebugSigning) {
+            create("localDebug") {
+                storeFile = rootProject.file(localProperties.getProperty("MOCK_DEBUG_STORE_FILE"))
+                storePassword = localProperties.getProperty("MOCK_DEBUG_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("MOCK_DEBUG_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("MOCK_DEBUG_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        getByName("debug") {
+            if (useLocalDebugSigning) signingConfig = signingConfigs.getByName("localDebug")
+        }
         release {
             optimization {
                 enable = true

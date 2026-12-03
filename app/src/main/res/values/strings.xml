@@ -106,7 +106,4 @@
     <string name="alert_title_cancelled">Booking cancelled by customer</string>
     <string name="alert_booking_summary">%1$s · %2$s · %3$s</string>
     <string name="booking_unavailable_for_account">This booking is unavailable for your account.</string>
-    <string name="copy_fcm_token">Copy test device token</string>
-    <string name="fcm_token_copied">Token copied. Paste it into your trusted test sender.</string>
-    <string name="fcm_token_unavailable">Device token unavailable. Check Firebase setup and connectivity.</string>
 </resources>
