@@ -21,7 +21,8 @@ datastore = "1.2.1"
 work = "2.11.2"
 mapsCompose = "6.4.0"
 playServicesLocation = "21.3.0"
-firebaseBom = "35.2.0"
+# 35.2.0 brings in Analytics artifacts with Kotlin 2.4 metadata.
+firebaseBom = "34.18.0"
 ktlint = "1.7.1"
 
 [libraries]

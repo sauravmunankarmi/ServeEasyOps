@@ -9,8 +9,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PersistableBundle
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -18,10 +20,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.R
 import com.android.serveeasyops.data.push.PushTokenSource
+import com.android.serveeasyops.ui.components.StatusNotice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,9 +47,13 @@ internal fun BookingAlertsSettings(): (() -> Unit)? {
         onDismissRequest = { open = false },
         title = { Text(stringResource(R.string.booking_alerts)) },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.booking_alerts_explanation))
-                if (status != 0) Text(stringResource(status))
+                when (status) {
+                    R.string.alerts_disabled, R.string.fcm_token_unavailable -> StatusNotice(status)
+                    0 -> Unit
+                    else -> Text(stringResource(status))
+                }
                 if (BuildConfig.DEBUG && BuildConfig.USE_MOCK_API) {
                     TextButton(enabled = !requestingToken, onClick = {
                         requestingToken = true

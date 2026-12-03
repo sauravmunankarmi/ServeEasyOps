@@ -69,5 +69,105 @@
     "notes": "",
     "history": [],
     "assigned_staff_id": "staff2"
+  },
+  {
+    "id": "pitch-elina",
+    "customer": "Elina Maharjan",
+    "service": "Bathroom refresh",
+    "slot": "2026-12-03T03:45:00Z",
+    "status": "CONFIRMED",
+    "address": "18 Dhumbarahi Road, Kathmandu",
+    "latitude": 27.7391,
+    "longitude": 85.3425,
+    "notes": "Ring the bell at the side gate.",
+    "history": [
+      {
+        "id": "pitch-elina-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "pitch-elina-confirmed",
+        "status": "CONFIRMED",
+        "timestamp": "2026-12-01T09:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff1"
+  },
+  {
+    "id": "pitch-anita",
+    "customer": "Anita Poudel",
+    "service": "Sofa cleaning",
+    "slot": "2026-12-04T04:15:00Z",
+    "status": "PENDING",
+    "address": "11 Gairidhara Road, Kathmandu",
+    "latitude": 27.7237,
+    "longitude": 85.3324,
+    "notes": "Use the entrance on the ground floor.",
+    "history": [
+      {
+        "id": "pitch-anita-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff1"
+  },
+  {
+    "id": "pitch-kiran",
+    "customer": "Kiran Basnet",
+    "service": "Kitchen deep clean",
+    "slot": "2026-12-04T07:15:00Z",
+    "status": "PENDING",
+    "address": "26 Tangal Road, Kathmandu",
+    "latitude": 27.7239,
+    "longitude": 85.3364,
+    "notes": "Parking is available inside the gate.",
+    "history": [
+      {
+        "id": "pitch-kiran-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff2"
+  },
+  {
+    "id": "pitch-sunita",
+    "customer": "Sunita KC",
+    "service": "Home cleaning",
+    "slot": "2026-12-05T04:45:00Z",
+    "status": "PENDING",
+    "address": "6 Dillibazar Road, Kathmandu",
+    "latitude": 27.7065,
+    "longitude": 85.3294,
+    "notes": "Call on arrival.",
+    "history": [
+      {
+        "id": "pitch-sunita-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff1"
+  },
+  {
+    "id": "pitch-deepak",
+    "customer": "Deepak Tamang",
+    "service": "Bathroom refresh",
+    "slot": "2026-12-05T06:15:00Z",
+    "status": "PENDING",
+    "address": "14 Chabahil Road, Kathmandu",
+    "latitude": 27.7167,
+    "longitude": 85.3479,
+    "notes": "Ask reception for access to the second floor.",
+    "history": [
+      {
+        "id": "pitch-deepak-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff2"
   }
 ]

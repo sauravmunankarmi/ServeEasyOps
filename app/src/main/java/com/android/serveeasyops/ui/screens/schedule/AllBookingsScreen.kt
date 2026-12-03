@@ -20,6 +20,8 @@ import androidx.paging.compose.LazyPagingItems
 import com.android.serveeasyops.R
 import com.android.serveeasyops.domain.model.Booking
 import com.android.serveeasyops.domain.model.BookingStatus
+import com.android.serveeasyops.ui.components.NoticeAction
+import com.android.serveeasyops.ui.components.StatusNotice
 import com.android.serveeasyops.ui.theme.OpsLayout
 import java.time.Instant
 import java.time.LocalDate
@@ -31,7 +33,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun AllBookingsScreen(
     bookings: LazyPagingItems<Booking>, query: ScheduleQuery, onQuery: (ScheduleQuery) -> Unit,
-    zone: ZoneId, today: LocalDate, lastSync: Instant?, list: LazyListState, snackbar: SnackbarHostState,
+    zone: ZoneId, today: LocalDate, lastSync: Instant?, list: LazyListState,
     onOpen: (String) -> Unit, opener: @Composable (String) -> Modifier,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -39,16 +41,19 @@ internal fun AllBookingsScreen(
     val date = remember(locale) { DateTimeFormatter.ofPattern("EEE, d MMMM", locale) }
     val refresh = bookings.loadState.refresh
     val count = bookings.itemCount
-    RefreshErrorSnackbar(refresh is LoadState.Error && count > 0, snackbar, bookings::retry)
     PullToRefreshBox(isRefreshing = refresh is LoadState.Loading && count > 0, onRefresh = bookings::refresh) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(OpsLayout.screenPadding)) {
             item(key = "filters") { BookingFiltersBar(query, onQuery, today) }
             if (count == 0) {
                 item {
-                    Box(Modifier.fillMaxWidth().fillParentMaxHeight(0.45f), contentAlignment = Alignment.Center) {
+                    val minimumHeight = if (refresh is LoadState.Error) Modifier.padding(top = 12.dp).heightIn(min = 120.dp)
+                    else Modifier.fillParentMaxHeight(0.45f)
+                    Box(Modifier.fillMaxWidth().then(minimumHeight), contentAlignment = Alignment.Center) {
                         when (refresh) {
                             is LoadState.Loading -> CircularProgressIndicator()
-                            is LoadState.Error -> Recovery(R.string.schedule_load_error, R.string.retry, bookings::retry)
+                            is LoadState.Error -> StatusNotice(R.string.schedule_load_error) {
+                                NoticeAction(R.string.retry, bookings::retry)
+                            }
                             else -> if (query != ScheduleQuery()) {
                                 Recovery(R.string.no_matches, R.string.clear_filters) { onQuery(ScheduleQuery()) }
                             } else Text(stringResource(R.string.no_matches))
@@ -75,7 +80,9 @@ internal fun AllBookingsScreen(
             if (count > 0) item {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when (bookings.loadState.append) {
-                        is LoadState.Error -> Recovery(R.string.schedule_load_error, R.string.retry, bookings::retry)
+                        is LoadState.Error -> StatusNotice(R.string.schedule_append_error) {
+                            NoticeAction(R.string.retry, bookings::retry)
+                        }
                         is LoadState.Loading -> CircularProgressIndicator()
                         else -> Unit
                     }

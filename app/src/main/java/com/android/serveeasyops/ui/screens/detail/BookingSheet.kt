@@ -26,7 +26,9 @@ import com.android.serveeasyops.R
 import com.android.serveeasyops.data.repository.BookingDetail
 import com.android.serveeasyops.data.repository.SyncIssue
 import com.android.serveeasyops.domain.model.BookingStatus
-import com.android.serveeasyops.ui.screens.schedule.Recovery
+import com.android.serveeasyops.ui.components.NoticeAction
+import com.android.serveeasyops.ui.components.NoticeKind
+import com.android.serveeasyops.ui.components.StatusNotice
 import com.android.serveeasyops.ui.screens.schedule.StatusBadge
 import com.android.serveeasyops.ui.theme.OpsLayout
 import java.time.ZoneId
@@ -77,7 +79,9 @@ internal fun BookingSheet(
                 IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close)) }
             }
             when {
-                request.missing -> Recovery(R.string.booking_unavailable, R.string.back_schedule, onClose)
+                request.missing -> StatusNotice(R.string.booking_unavailable) {
+                    NoticeAction(R.string.back_schedule, onClose)
+                }
                 detail != null && booking != null -> {
                     LaunchedEffect(booking.status) {
                         if (booking.status == pendingFocus) {
@@ -92,9 +96,8 @@ internal fun BookingSheet(
                         null -> null
                     }
                     if (issue != null) {
-                        Text(
-                            stringResource(issue), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            color = MaterialTheme.colorScheme.error,
+                        StatusNotice(
+                            R.string.sync_error_title, Modifier.padding(bottom = 16.dp), detail = issue,
                         )
                     }
                     BookingContent(detail, request, zone, onRetry, sharingContent) {
@@ -102,7 +105,9 @@ internal fun BookingSheet(
                         onChange(it)
                     }
                 }
-                request.error != null -> Recovery(request.error, R.string.retry, onRetry)
+                request.error != null -> StatusNotice(request.error) {
+                    NoticeAction(R.string.retry, onRetry)
+                }
                 else -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             }
         }
@@ -132,16 +137,12 @@ private fun BookingContent(detail: BookingDetail, request: DetailRequest, zone: 
             Text(booking.notes.ifBlank { stringResource(R.string.no_notes) }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (request.error != null) {
-            Column {
-                Text(stringResource(request.error), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry, enabled = !request.busy) { Text(stringResource(R.string.retry)) }
+            StatusNotice(request.error) {
+                NoticeAction(R.string.retry, onRetry, enabled = !request.busy)
             }
         }
         if (detail.waitingToSync) {
-            Text(
-                stringResource(R.string.waiting_to_sync),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            StatusNotice(R.string.waiting_to_sync, kind = NoticeKind.Pending)
         }
         BookingActions(booking.status, !request.busy && detail.canQueue, onChange)
         if (booking.status == BookingStatus.IN_PROGRESS) sharingContent()

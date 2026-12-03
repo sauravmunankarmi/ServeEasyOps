@@ -63,5 +63,124 @@
     "status": "CANCELLED",
     "history": [],
     "assigned_staff_id": "staff2"
+  },
+  {
+    "id": "booking-007",
+    "customer": "Elina Maharjan",
+    "service": "Bathroom refresh",
+    "slot": "2026-12-03T03:45:00Z",
+    "status": "CONFIRMED",
+    "address": "18 Dhumbarahi Road, Kathmandu",
+    "latitude": 27.7391,
+    "longitude": 85.3425,
+    "notes": "Ring the bell at the side gate.",
+    "history": [
+      {
+        "id": "booking-007-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "booking-007-confirmed",
+        "status": "CONFIRMED",
+        "timestamp": "2026-12-01T09:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff1"
+  },
+  {
+    "id": "booking-008",
+    "customer": "Prabin Bista",
+    "service": "Home cleaning",
+    "slot": "2026-12-03T05:15:00Z",
+    "status": "PENDING",
+    "address": "9 Bansbari Road, Kathmandu",
+    "latitude": 27.7461,
+    "longitude": 85.3409,
+    "notes": "Check in at the front desk.",
+    "history": [
+      {
+        "id": "booking-008-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff2"
+  },
+  {
+    "id": "booking-009",
+    "customer": "Anita Poudel",
+    "service": "Sofa cleaning",
+    "slot": "2026-12-04T04:15:00Z",
+    "status": "PENDING",
+    "address": "11 Gairidhara Road, Kathmandu",
+    "latitude": 27.7237,
+    "longitude": 85.3324,
+    "notes": "Use the entrance on the ground floor.",
+    "history": [
+      {
+        "id": "booking-009-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff1"
+  },
+  {
+    "id": "booking-010",
+    "customer": "Kiran Basnet",
+    "service": "Kitchen deep clean",
+    "slot": "2026-12-04T07:15:00Z",
+    "status": "PENDING",
+    "address": "26 Tangal Road, Kathmandu",
+    "latitude": 27.7239,
+    "longitude": 85.3364,
+    "notes": "Parking is available inside the gate.",
+    "history": [
+      {
+        "id": "booking-010-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff2"
+  },
+  {
+    "id": "booking-011",
+    "customer": "Sunita KC",
+    "service": "Home cleaning",
+    "slot": "2026-12-05T04:45:00Z",
+    "status": "PENDING",
+    "address": "6 Dillibazar Road, Kathmandu",
+    "latitude": 27.7065,
+    "longitude": 85.3294,
+    "notes": "Call on arrival.",
+    "history": [
+      {
+        "id": "booking-011-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff1"
+  },
+  {
+    "id": "booking-012",
+    "customer": "Deepak Tamang",
+    "service": "Bathroom refresh",
+    "slot": "2026-12-05T06:15:00Z",
+    "status": "PENDING",
+    "address": "14 Chabahil Road, Kathmandu",
+    "latitude": 27.7167,
+    "longitude": 85.3479,
+    "notes": "Ask reception for access to the second floor.",
+    "history": [
+      {
+        "id": "booking-012-created",
+        "status": "PENDING",
+        "timestamp": "2026-12-01T08:00:00Z"
+      }
+    ],
+    "assigned_staff_id": "staff2"
   }
 ]

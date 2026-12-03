@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'catalogue.dart';
+import 'status_notice.dart';
 
 Future<void> openServiceSheet(
   BuildContext context, {
@@ -52,14 +53,12 @@ class _ServiceSheetState extends State<_ServiceSheet> {
           key: ValueKey(_editing),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: _id != null && service == null
-              ? Column(
-                  children: [
-                    const Text('Service unavailable'),
-                    TextButton(
-                      onPressed: close,
-                      child: const Text('Back to catalogue'),
-                    ),
-                  ],
+              ? StatusNotice(
+                  'Service unavailable',
+                  action: FilledButton(
+                    onPressed: close,
+                    child: const Text('Back to catalogue'),
+                  ),
                 )
               : _editing && widget.canEdit
               ? _ServiceForm(
@@ -113,17 +112,16 @@ class _ServiceSheetState extends State<_ServiceSheet> {
                                 catalogue.setAvailability(service.id, active),
                     ),
                     if (catalogue.availabilityErrors.contains(service.id))
-                      const Text("Couldn't update availability. Try again."),
+                      const StatusNotice(
+                        "Couldn't update availability. Try again.",
+                      ),
                     if (_saved)
                       Semantics(
                         liveRegion: true,
                         child: const Text('Service saved'),
                       ),
                     if (_editDenied)
-                      Semantics(
-                        liveRegion: true,
-                        child: const Text('Only admins can edit services.'),
-                      ),
+                      const StatusNotice('Only admins can edit services.'),
                     OutlinedButton(
                       onPressed:
                           catalogue.availabilityTargets.containsKey(service.id)
@@ -372,9 +370,32 @@ class _ServiceFormState extends State<_ServiceForm> {
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                   ),
                   validator: (value) => _error(i, value ?? ''),
+                  errorBuilder: (context, message) {
+                    final theme = Theme.of(context);
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          color: theme.colorScheme.error,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            message,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
-            if (_failed) const Text("Couldn't save service"),
+            if (_failed) const StatusNotice("Couldn't save service"),
             FilledButton(
               onPressed: _saving ? null : _save,
               child: Text(

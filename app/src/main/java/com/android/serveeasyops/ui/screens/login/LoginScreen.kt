@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.serveeasyops.R
 import com.android.serveeasyops.data.repository.SignInResult
+import com.android.serveeasyops.ui.components.FieldError
+import com.android.serveeasyops.ui.components.NoticeKind
+import com.android.serveeasyops.ui.components.StatusNotice
 import com.android.serveeasyops.ui.theme.LocalDaybook
 import com.android.serveeasyops.ui.theme.OpsLayout
 import com.android.serveeasyops.ui.theme.ServeEasyOpsTheme
@@ -115,7 +118,7 @@ fun LoginScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     isError = state.emailError != null,
                     supportingText = state.emailError?.let { error ->
-                        { Text(stringResource(if (error == EmailError.REQUIRED) R.string.login_email_required else R.string.login_email_invalid)) }
+                        { FieldError(if (error == EmailError.REQUIRED) R.string.login_email_required else R.string.login_email_invalid) }
                     },
                 )
                 OutlinedTextField(
@@ -140,13 +143,16 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(onDone = { onSubmit() }),
                     isError = state.passwordRequired,
                     supportingText = if (state.passwordRequired) {
-                        { Text(stringResource(R.string.login_password_required)) }
+                        { FieldError(R.string.login_password_required) }
                     } else null,
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(OpsLayout.elementGap)) {
                 if (message != null) {
-                    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+                    StatusNotice(
+                        message,
+                        kind = if (state.result == SignInResult.CONNECTION_ERROR) NoticeKind.Offline else NoticeKind.Error,
+                    )
                 }
                 Button(
                     onClick = onSubmit,

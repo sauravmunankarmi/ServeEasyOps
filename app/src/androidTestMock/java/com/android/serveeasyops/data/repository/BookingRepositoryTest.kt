@@ -106,7 +106,7 @@ class BookingRepositoryTest {
         assertNull(repository.lastSuccessfulRefresh.first())
         assertEquals(200, repository.getBooking("booking-001").code())
         val live = repository.pagedBookings().asSnapshot { appendScrollWhile { true } }
-        assertEquals(6, live.size)
+        assertEquals(12, live.size)
         val cachedDetail = requireNotNull(repository.observeBooking("booking-001").first())
         assertEquals(2, cachedDetail.history.size)
         val syncedAt = requireNotNull(repository.lastSuccessfulRefresh.first())
@@ -156,8 +156,13 @@ class BookingRepositoryTest {
         assertEquals(2, dao.pageKey(all.key)?.nextPage)
         val lastRefresh = preferences.lastSuccessfulRefresh.first()
 
-        assertTrue((allPages.load(LoadType.APPEND, state) as MediatorResult.Success).endOfPaginationReached)
+        assertFalse((allPages.load(LoadType.APPEND, state) as MediatorResult.Success).endOfPaginationReached)
         assertNotNull(dao.observeBooking("booking-006").first())
+        assertEquals(3, dao.pageKey(all.key)?.nextPage)
+        assertFalse((allPages.load(LoadType.APPEND, state) as MediatorResult.Success).endOfPaginationReached)
+        assertEquals(4, dao.pageKey(all.key)?.nextPage)
+        assertTrue((allPages.load(LoadType.APPEND, state) as MediatorResult.Success).endOfPaginationReached)
+        assertNotNull(dao.observeBooking("booking-012").first())
         assertNull(dao.pageKey(all.key)?.nextPage)
         assertEquals(lastRefresh, preferences.lastSuccessfulRefresh.first())
     }

@@ -8,6 +8,7 @@ import 'catalogue.dart';
 import 'catalogue_bridge.dart';
 import 'catalogue_repository.dart';
 import 'service_sheet.dart';
+import 'status_notice.dart';
 
 void main() => runApp(const MyApp());
 
@@ -68,6 +69,7 @@ class CatalogueApp extends StatelessWidget {
           outline: Color(dark ? 0xff83998b : 0xff728176),
           outlineVariant: Color(dark ? 0xff3c5247 : 0xffccd5ca),
           error: Color(dark ? 0xffffb8b1 : 0xff973a3f),
+          errorContainer: Color(dark ? 0xff482b2c : 0xfff9e4e1),
         );
     final canvas = Color(dark ? 0xff101e1a : 0xfff6f6f0);
     return ThemeData(
@@ -213,15 +215,13 @@ class _CataloguePageState extends State<CataloguePage>
           ? Center(
               child: _hostError == null
                   ? const CircularProgressIndicator()
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _hostError == 'missing_session'
-                              ? 'Sign in to open the catalogue'
-                              : 'Catalogue host unavailable',
-                        ),
-                        TextButton(
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(20),
+                      child: StatusNotice(
+                        _hostError == 'missing_session'
+                            ? 'Sign in to open the catalogue'
+                            : 'Catalogue host unavailable',
+                        action: FilledButton(
                           onPressed: _hostError == 'missing_session'
                               ? widget.bridge.leave
                               : _connect,
@@ -231,7 +231,7 @@ class _CataloguePageState extends State<CataloguePage>
                                 : 'Try again',
                           ),
                         ),
-                      ],
+                      ),
                     ),
             )
           : SafeArea(
@@ -243,8 +243,9 @@ class _CataloguePageState extends State<CataloguePage>
                     if (_header case (:final online, :final pending))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
+                        child: StatusNotice(
                           '${online ? 'Online' : 'Offline'} · $pending pending ${pending == 1 ? 'booking' : 'bookings'}',
+                          kind: online ? NoticeKind.online : NoticeKind.offline,
                         ),
                       ),
                     TextField(
@@ -262,15 +263,15 @@ class _CataloguePageState extends State<CataloguePage>
                     else if (catalogue.loadFailed)
                       Expanded(
                         child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text("Couldn't load services"),
-                              TextButton(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: StatusNotice(
+                              "Couldn't load services",
+                              action: FilledButton(
                                 onPressed: _applySearch,
                                 child: const Text('Retry'),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       )
@@ -332,19 +333,21 @@ class _CataloguePageState extends State<CataloguePage>
                                   child: CircularProgressIndicator(),
                                 );
                               }
-                              return Column(
-                                children: [
-                                  if (catalogue.appendFailed)
-                                    const Text("Couldn't load more services"),
-                                  TextButton(
-                                    onPressed: catalogue.append,
-                                    child: Text(
-                                      catalogue.appendFailed
-                                          ? 'Retry'
-                                          : 'Load more',
+                              if (catalogue.appendFailed) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: StatusNotice(
+                                    "Couldn't load more services",
+                                    action: FilledButton(
+                                      onPressed: catalogue.append,
+                                      child: const Text('Retry'),
                                     ),
                                   ),
-                                ],
+                                );
+                              }
+                              return TextButton(
+                                onPressed: catalogue.append,
+                                child: const Text('Load more'),
                               );
                             },
                           ),

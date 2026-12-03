@@ -2,7 +2,6 @@ package com.android.serveeasyops.catalogue
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.Network
 import android.util.Log
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.data.local.SessionManager
@@ -10,6 +9,7 @@ import com.android.serveeasyops.data.local.StoredSession
 import com.android.serveeasyops.data.repository.BookingRepository
 import com.android.serveeasyops.data.remote.ApiService
 import com.android.serveeasyops.data.remote.SessionChangedException
+import com.android.serveeasyops.data.remote.observeConnectivity
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.android.serveeasyops.domain.model.BookingStatus
@@ -31,9 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -176,7 +174,7 @@ internal class CatalogueChannels(
         collector = scope.launch {
             Log.d(TAG, "header collector started")
             try {
-                combine(observeConnectivity(), observePending()) { online, pending ->
+                combine(connectivity.observeConnectivity(), observePending()) { online, pending ->
                     mapOf("online" to online, "pending" to pending)
                 }.distinctUntilChanged().collect { data ->
                     if (sessions.activeSession.value === owner) listener.success(data)
@@ -186,17 +184,6 @@ internal class CatalogueChannels(
             }
         }
     }
-
-    private fun observeConnectivity() = callbackFlow {
-        fun publish() { trySend(connectivity.activeNetwork != null) }
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = publish()
-            override fun onLost(network: Network) = publish()
-        }
-        connectivity.registerDefaultNetworkCallback(callback)
-        publish()
-        awaitClose { connectivity.unregisterNetworkCallback(callback) }
-    }.distinctUntilChanged()
 
     private fun observePending() = flow {
         while (true) {

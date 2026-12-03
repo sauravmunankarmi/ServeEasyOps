@@ -60,6 +60,9 @@
     <string name="next_visit">NEXT VISIT</string>
     <string name="last_synced">Last synced at %1$s</string>
     <string name="refresh_error">Couldn’t refresh</string>
+    <string name="refresh_stale_schedule">Your schedule may be out of date.</string>
+    <string name="network_offline">You’re offline</string>
+    <string name="schedule_append_error">Couldn’t load more bookings</string>
     <string name="search_customer">Search by customer</string>
     <string name="clear_search">Clear search</string>
     <string name="any_status">Any status</string>
@@ -88,6 +91,7 @@
     <string name="update_error">Couldn’t update this booking</string>
     <string name="stale_booking">This booking has changed. Review its latest status.</string>
     <string name="waiting_to_sync">Waiting to sync</string>
+    <string name="sync_error_title">Booking sync failed</string>
     <string name="confirmation_cancelled_remotely">Your confirmation couldn\'t sync. The customer cancelled this visit.</string>
     <string name="clear_dates">Clear date range</string>
     <string name="brand_wordmark">ServeEasy\nOps</string>

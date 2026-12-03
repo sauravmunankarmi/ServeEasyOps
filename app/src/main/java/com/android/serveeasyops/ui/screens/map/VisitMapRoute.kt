@@ -27,6 +27,9 @@ import androidx.core.content.ContextCompat
 import com.android.serveeasyops.BuildConfig
 import com.android.serveeasyops.R
 import com.android.serveeasyops.domain.model.BookingStatus
+import com.android.serveeasyops.ui.components.NoticeAction
+import com.android.serveeasyops.ui.components.NoticeKind
+import com.android.serveeasyops.ui.components.StatusNotice
 import com.android.serveeasyops.ui.screens.detail.BookingDetailRoute
 import com.android.serveeasyops.ui.screens.detail.BookingDetailViewModel
 import com.android.serveeasyops.ui.screens.schedule.StatusBadge
@@ -57,6 +60,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 internal fun VisitMapRoute(
     day: TodayUiState,
     detail: BookingDetailViewModel,
+    online: Boolean,
     onRetryDay: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -120,7 +124,8 @@ internal fun VisitMapRoute(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val maxHeaderHeight = maxHeight * 0.65f
         if (available) {
             val daybook = LocalDaybook.current
             val size = with(density) { 48.dp.roundToPx() }.coerceAtLeast(48)
@@ -165,7 +170,11 @@ internal fun VisitMapRoute(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(horizontal = 12.dp, vertical = 8.dp)) {
             Surface(shape = MaterialTheme.shapes.large, tonalElevation = 4.dp, shadowElevation = 3.dp) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Column(
+                    Modifier.widthIn(max = 600.dp).heightIn(max = maxHeaderHeight)
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onBack) {
                             Icon(painterResource(R.drawable.ic_arrow), stringResource(R.string.view_schedule),
@@ -182,6 +191,7 @@ internal fun VisitMapRoute(
                     TextButton(onClick = location.show, enabled = available) {
                         Text(stringResource(R.string.map_show_location))
                     }
+                    if (!online) StatusNotice(R.string.network_offline, kind = NoticeKind.Offline)
                     if (location.requested) {
                         when {
                             location.access == LocationAccess.DENIED -> LocationRecovery(R.string.map_location_denied, R.string.retry, location.show)
@@ -193,10 +203,11 @@ internal fun VisitMapRoute(
                     }
                     when {
                         !available || (!loaded && timedOut) -> {
-                            Text(stringResource(R.string.map_unavailable))
-                            Row {
-                                TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
-                                TextButton(onClick = onBack) { Text(stringResource(R.string.view_schedule)) }
+                            StatusNotice(R.string.map_unavailable) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NoticeAction(R.string.retry, { attempt++ })
+                                    TextButton(onClick = onBack) { Text(stringResource(R.string.view_schedule)) }
+                                }
                             }
                         }
                         day.failed && !day.complete -> LocationRecovery(R.string.map_visits_unavailable, R.string.retry, onRetryDay)
@@ -223,8 +234,7 @@ internal fun VisitMapRoute(
 
 @Composable
 private fun LocationRecovery(message: Int, action: Int, onClick: () -> Unit) {
-    Text(stringResource(message))
-    TextButton(onClick = onClick) { Text(stringResource(action)) }
+    StatusNotice(message) { NoticeAction(action, onClick) }
 }
 
 private fun markerIcon(context: android.content.Context, size: Int, status: BookingStatus, fill: Int, ink: Int): BitmapDescriptor {

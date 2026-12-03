@@ -1,5 +1,6 @@
 package com.android.serveeasyops.ui.screens.schedule
 
+import android.net.ConnectivityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -16,16 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.android.serveeasyops.R
+import com.android.serveeasyops.data.remote.observeConnectivity
 import com.android.serveeasyops.navigation.BookingLink
 import com.android.serveeasyops.telemetry.AppTelemetry
+import com.android.serveeasyops.ui.components.NoticeAction
+import com.android.serveeasyops.ui.components.NoticeKind
+import com.android.serveeasyops.ui.components.StatusNotice
 import com.android.serveeasyops.ui.screens.detail.BookingDetailRoute
 import com.android.serveeasyops.ui.screens.detail.BookingDetailViewModel
 import com.android.serveeasyops.ui.screens.map.VisitMapRoute
@@ -40,6 +47,10 @@ internal fun ScheduleRoute(
 ) {
     val state by today.uiState.collectAsStateWithLifecycle()
     val query by all.query.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val connectivity = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
+    val connection = remember(connectivity) { connectivity.observeConnectivity() }
+    val online by connection.collectAsStateWithLifecycle(initialValue = connectivity.activeNetwork != null)
     LaunchedEffect(state.date) { today.refreshDay() }
     var allTab by rememberSaveable { mutableStateOf(false) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
@@ -49,7 +60,6 @@ internal fun ScheduleRoute(
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     val todayList = rememberLazyListState()
     val allList = rememberLazyListState()
-    val snackbar = remember { SnackbarHostState() }
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     val tabFocus = remember { FocusRequester() }
     var unavailableLink by rememberSaveable { mutableStateOf(false) }
@@ -65,7 +75,7 @@ internal fun ScheduleRoute(
         }
     }
     if (mapOpen) {
-        VisitMapRoute(state, detail, onRetryDay = today::refreshDay) { mapOpen = false }
+        VisitMapRoute(state, detail, online = online, onRetryDay = today::refreshDay) { mapOpen = false }
         return
     }
     fun open(id: String, key: String) {
@@ -148,12 +158,24 @@ internal fun ScheduleRoute(
                     }
                 }
             }
+            if (!online) {
+                StatusNotice(
+                    R.string.network_offline,
+                    Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                    kind = NoticeKind.Offline,
+                )
+            }
             if (allTab) {
                 val pages = all.bookings.collectAsLazyPagingItems()
+                if (pages.loadState.refresh is LoadState.Error && pages.itemCount > 0) {
+                    RefreshErrorNotice(pages::retry)
+                }
                 AllBookingsScreen(pages, query, all::setQuery, state.zone, state.date, state.lastSync,
-                    allList, snackbar, { open(it, it) }, opener)
+                    allList, { open(it, it) }, opener)
             } else {
-                RefreshErrorSnackbar(state.failed && (state.complete || state.visits.isNotEmpty()), snackbar, today::refreshDay)
+                if (state.failed && (state.complete || state.visits.isNotEmpty())) {
+                    RefreshErrorNotice(today::refreshDay)
+                }
                 TodayBody(state, todayList, today::refreshDay, { status ->
                     all.setQuery(ScheduleQuery(status = status, start = state.date, end = state.date))
                     allList.requestScrollToItem(0)
@@ -161,13 +183,12 @@ internal fun ScheduleRoute(
                 }, ::open, opener)
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     if (unavailableLink) {
         AlertDialog(
             onDismissRequest = { unavailableLink = false },
             title = { Text(stringResource(R.string.booking_unavailable)) },
-            text = { Text(stringResource(R.string.booking_unavailable_for_account)) },
+            text = { StatusNotice(R.string.booking_unavailable_for_account) },
             confirmButton = {
                 TextButton(onClick = { unavailableLink = false }) { Text(stringResource(R.string.back_schedule)) }
             },
@@ -177,11 +198,12 @@ internal fun ScheduleRoute(
 }
 
 @Composable
-internal fun RefreshErrorSnackbar(failed: Boolean, host: SnackbarHostState, retry: () -> Unit) {
-    val message = stringResource(R.string.refresh_error)
-    val action = stringResource(R.string.retry)
-    val currentRetry by rememberUpdatedState(retry)
-    LaunchedEffect(failed) {
-        if (failed && host.showSnackbar(message, action, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) currentRetry()
+private fun RefreshErrorNotice(retry: () -> Unit) {
+    StatusNotice(
+        R.string.refresh_error,
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+        detail = R.string.refresh_stale_schedule,
+    ) {
+        NoticeAction(R.string.retry, retry)
     }
 }

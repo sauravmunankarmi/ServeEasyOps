@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.android.serveeasyops.R
 import com.android.serveeasyops.domain.model.Booking
 import com.android.serveeasyops.domain.model.BookingStatus
+import com.android.serveeasyops.ui.components.NoticeAction
+import com.android.serveeasyops.ui.components.StatusNotice
 import com.android.serveeasyops.ui.theme.LocalDaybook
 import com.android.serveeasyops.ui.theme.OpsLayout
 import com.android.serveeasyops.ui.theme.ServeEasyOpsTheme
@@ -79,10 +81,14 @@ internal fun TodayBody(
                 }
             } else {
                 item {
-                    Box(Modifier.fillMaxWidth().fillParentMaxHeight(0.33f), contentAlignment = Alignment.Center) {
+                    val minimumHeight = if (state.failed) Modifier.heightIn(min = 120.dp)
+                    else Modifier.fillParentMaxHeight(0.33f)
+                    Box(Modifier.fillMaxWidth().then(minimumHeight), contentAlignment = Alignment.Center) {
                         when {
                             state.loading && !state.complete -> CircularProgressIndicator()
-                            state.failed && !state.complete -> Recovery(R.string.schedule_load_error, R.string.retry, onRefresh)
+                            state.failed && !state.complete -> StatusNotice(R.string.schedule_load_error) {
+                                NoticeAction(R.string.retry, onRefresh)
+                            }
                             state.complete -> Text(stringResource(R.string.today_empty))
                         }
                     }
