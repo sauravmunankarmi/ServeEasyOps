@@ -1,0 +1,24 @@
+{
+  "id": "booking-001",
+  "customer": "Asha Sharma",
+  "service": "Home cleaning",
+  "slot": "2026-12-01T10:00:00Z",
+  "address": "12 Example Road, Kathmandu",
+  "latitude": 27.7172,
+  "longitude": 85.324,
+  "notes": "Call on arrival.",
+  "status": "CONFIRMED",
+  "history": [
+    {
+      "id": "event-001",
+      "status": "PENDING",
+      "timestamp": "2026-11-30T08:00:00Z"
+    },
+    {
+      "id": "event-002",
+      "status": "CONFIRMED",
+      "timestamp": "2026-11-30T09:00:00Z"
+    }
+  ],
+  "assigned_staff_id": "staff1"
+}

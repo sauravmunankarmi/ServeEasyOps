@@ -1,0 +1,5 @@
+[*.kt]
+ktlint_standard = disabled
+ktlint_standard_no-unused-imports = enabled
+ktlint_standard_no-trailing-spaces = enabled
+ktlint_standard_no-empty-file = enabled
